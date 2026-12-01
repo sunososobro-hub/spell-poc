@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>開口施法試煉場</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 版面：夜色擂台在上，一排直書符咒在中，判定、測試、記錄收在最底。單一夜色主題。 */
+  --ink:#0f1220;
+  --ink-2:#181c30;
+  --line:#2b3150;
+  --bone:#efe8d6;
+  --mute:#9199b8;
+  --paper:#e8c547;
+  --paper-dim:#5d5430;
+  --cinnabar:#d8452d;
+  --jade:#63b79c;
+  --frost:#8fc7e8;
+  --display:"LXGW WenKai TC","BiauKai","DFKai-SB","Kaiti TC","KaiTi",serif;
+  --body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--ink);
+  color:var(--bone);
+  font-family:var(--body);
+  font-size:15px;
+  line-height:1.6;
+}
+.wrap{
+  max-width:1040px;
+  margin:0 auto;
+  padding:24px 16px 48px;
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px}
+h1{
+  font-family:var(--display);
+  font-weight:700;
+  font-size:clamp(30px,5vw,44px);
+  letter-spacing:.12em;
+  margin:0;
+  color:var(--paper);
+  text-wrap:balance;
+}
+header p{margin:0;color:var(--mute);flex:1 1 320px;max-width:46em;text-wrap:pretty}
+
+/* 擂台 */
+.arena{
+  position:relative;
+  border:1px solid var(--line);
+  border-radius:6px;
+  overflow:hidden;
+  background:#0b0d18;
+  aspect-ratio:16/9;
+}
+.arena canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:0;right:0;padding:10px 14px;display:flex;gap:12px;align-items:center;pointer-events:none;font-size:13px}
+.hud.top{top:0;justify-content:center;flex-direction:column;gap:4px}
+.hud.bottom{bottom:0;justify-content:space-between;flex-wrap:wrap}
+.hud .who{font-family:var(--display);font-size:16px;letter-spacing:.1em}
+.bar{position:relative;height:10px;border:1px solid var(--line);background:rgba(15,18,32,.8);border-radius:2px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;width:100%;background:var(--cinnabar);transition:width .25s}
+.bar.me i{background:var(--jade)}
+.bar.charge{height:4px;border:0;background:rgba(255,255,255,.08)}
+.bar.charge i{background:var(--paper);transition:none}
+.bar.vol i{background:var(--paper);transition:none}
+.hud.top .bar{width:min(52%,360px)}
+.hud .num{font-variant-numeric:tabular-nums;color:var(--mute)}
+.me-box{display:flex;align-items:center;gap:10px}
+.me-box .bar{width:clamp(110px,24vw,220px)}
+.vol-box{display:none;align-items:center;gap:8px;color:var(--mute)}
+.vol-box.show{display:flex}
+.vol-box .bar{width:clamp(80px,16vw,150px);height:6px}
+.down{
+  position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  background:rgba(11,13,24,.82);
+}
+.down.show{display:flex}
+.down strong{font-family:var(--display);font-size:34px;letter-spacing:.2em;color:var(--cinnabar)}
+
+/* 詠唱列 */
+.chant{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+button{font:inherit;color:inherit;cursor:pointer}
+.mic{
+  min-width:148px;padding:14px 20px;border-radius:4px;
+  border:2px solid var(--paper);background:var(--paper);color:#1a1606;
+  font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.14em;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+}
+.mic:hover{filter:brightness(1.08)}
+.mic .dot{width:10px;height:10px;border-radius:50%;background:#1a1606}
+.mic[data-state="listening"]{background:transparent;color:var(--cinnabar);border-color:var(--cinnabar)}
+.mic[data-state="listening"] .dot{background:var(--cinnabar);animation:pulse 1s infinite}
+.mic[data-state="starting"]{opacity:.7}
+@keyframes pulse{50%{opacity:.25}}
+:focus-visible{outline:2px solid var(--frost);outline-offset:2px}
+.heard{min-width:0;border-left:3px solid var(--line);padding-left:16px}
+.heard .txt{
+  font-family:var(--display);font-size:clamp(22px,3.4vw,32px);letter-spacing:.08em;
+  overflow-wrap:anywhere;min-height:1.6em;
+}
+.heard .txt.empty{color:var(--mute);font-size:18px;letter-spacing:.04em}
+.heard .txt.live{color:var(--mute)}
+.heard .py{color:var(--mute);font-size:13px;min-height:1.6em;overflow-wrap:anywhere}
+.status{grid-column:1/-1;margin:0;color:var(--mute);font-size:13px}
+.status b{color:var(--bone);font-weight:500}
+.status .warn{color:var(--paper)}
+.diag{font-size:12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+/* 符咒 */
+.rack{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:12px}
+.fu{display:flex;flex-direction:column;gap:8px;min-width:0}
+.strip{
+  background:var(--paper-dim);
+  border-radius:3px 3px 0 0;
+  padding:8px 8px 14px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 10px),0 100%);
+  transition:background .3s;
+}
+.strip .head{
+  font-family:var(--display);font-size:12px;letter-spacing:.3em;text-indent:.3em;
+  color:rgba(20,10,5,.55);border-bottom:1px solid rgba(20,10,5,.3);width:100%;text-align:center;padding-bottom:3px;margin-bottom:2px;
+}
+.tile{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding:2px 0;transition:transform .15s}
+.tile b{font-family:var(--display);font-weight:700;font-size:32px;color:#2a1410;transition:color .15s}
+.tile small{font-size:10px;color:rgba(20,10,5,.6);letter-spacing:.02em}
+.tile.on b{color:var(--cinnabar);text-shadow:0 0 12px rgba(255,235,150,.9)}
+.fu.lit .strip{background:var(--paper)}
+.fu.cast .strip{background:#fff3b8;animation:burn .9s}
+.fu.cast .tile b{color:var(--cinnabar)}
+.fu.bad .strip{animation:bad .5s}
+@keyframes burn{0%{filter:brightness(2.2)}100%{filter:none}}
+@keyframes bad{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.fu .name{font-family:var(--display);font-size:18px;letter-spacing:.1em}
+.fu .desc{color:var(--mute);font-size:12.5px;line-height:1.45}
+.fu .what{display:flex;flex-direction:column;gap:2px}
+
+/* 底部 */
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.panel{border:1px solid var(--line);background:var(--ink-2);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+h2{font-family:var(--display);font-size:18px;letter-spacing:.14em;margin:0;font-weight:700}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg label{flex:1;text-align:center;padding:7px 4px;cursor:pointer;color:var(--mute);border-right:1px solid var(--line)}
+.seg label:last-child{border-right:0}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--paper);color:#1a1606;font-weight:700}
+.seg label:has(input:focus-visible){outline:2px solid var(--frost);outline-offset:-2px}
+.note{margin:0;color:var(--mute);font-size:13px}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tally div{border-top:2px solid var(--line);padding-top:6px}
+.tally .n{font-size:26px;font-variant-numeric:tabular-nums;line-height:1.1}
+.tally .k{font-size:12px;color:var(--mute)}
+.tally .ok{border-color:var(--jade)}
+.tally .mis{border-color:var(--cinnabar)}
+.row{display:flex;gap:8px}
+.row input{
+  flex:1;min-width:0;font:inherit;color:var(--bone);background:var(--ink);
+  border:1px solid var(--line);border-radius:4px;padding:8px 10px;
+}
+.row button,.ghost{
+  border:1px solid var(--line);background:transparent;border-radius:4px;padding:8px 12px;white-space:nowrap;
+}
+.row button:hover,.ghost:hover{border-color:var(--paper);color:var(--paper)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label{font-size:13px;color:var(--mute)}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto}
+.log li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px;align-items:baseline}
+.log .tag{font-size:12px;padding:0 7px;border-radius:2px;border:1px solid currentColor;white-space:nowrap}
+.log .ok .tag{color:var(--jade)}
+.log .mis .tag{color:var(--cinnabar)}
+.log .nil .tag{color:var(--mute)}
+.log .said{font-family:var(--display);font-size:16px;overflow-wrap:anywhere}
+.log .why{grid-column:2;color:var(--mute);overflow-wrap:anywhere}
+.log .hint{color:var(--mute);display:block}
+
+@media (max-width:560px){
+  .chant{grid-template-columns:1fr}
+  .heard{border-left:0;border-top:3px solid var(--line);padding:12px 0 0}
+  .hud{font-size:11px;padding:6px 8px}
+  .hud .who{font-size:13px}
+  .tile b{font-size:28px}
+}
+@media (prefers-reduced-motion:reduce){
+  .mic .dot,.fu.cast .strip,.fu.bad .strip{animation:none}
+  .bar i{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>開口施法</h1>
+    <p>按下開始，對麥克風念出符上的字。每個音都對才發招，差一兩個音會走火炸到自己，亂喊什麼都不會發生。</p>
+  </header>
+
+  <section class="arena" aria-label="擂台">
+    <canvas id="cv" width="960" height="540"></canvas>
+    <div class="hud top">
+      <div><span class="who" id="foeName">燈籠妖</span> <span class="num" id="foeNum">120 / 120</span></div>
+      <div class="bar"><i id="foeHp"></i></div>
+      <div class="bar charge" title="妖怪蓄力"><i id="foeCharge" style="width:0"></i></div>
+    </div>
+    <div class="hud bottom">
+      <div class="me-box"><span class="who">你</span><div class="bar me"><i id="meHp"></i></div><span class="num" id="meNum">100 / 100</span></div>
+      <div class="vol-box" id="volBox"><span>音量</span><div class="bar vol"><i id="volBar" style="width:0"></i></div><span class="num" id="volNum">威力 ×1.0</span></div>
+    </div>
+    <div class="down" id="down">
+      <strong>你倒下了</strong>
+      <button class="ghost" id="again" type="button">再來一次</button>
+    </div>
+  </section>
+
+  <section class="chant" aria-label="詠唱">
+    <button class="mic" id="mic" type="button" data-state="idle"><span class="dot"></span><span id="micText">開始詠唱</span></button>
+    <div class="heard">
+      <div class="txt empty" id="heardTxt">還沒聽到東西。按左邊的鈕，然後念「烈火焚天去」。</div>
+      <div class="py" id="heardPy"></div>
+    </div>
+    <p class="status" id="status">麥克風準備中…</p>
+    <p class="status diag" id="diag">診斷：還沒開麥。</p>
+  </section>
+
+  <section class="rack" id="rack" aria-label="符咒"></section>
+
+  <section class="panels">
+    <div class="panel">
+      <h2>判定</h2>
+      <div class="seg" role="radiogroup" aria-label="判定嚴格度">
+        <label><input type="radio" name="mode" id="mode-loose" value="loose">寬鬆</label>
+        <label><input type="radio" name="mode" id="mode-std" value="std" checked>標準</label>
+        <label><input type="radio" name="mode" id="mode-strict" value="strict">嚴格</label>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <div class="tally">
+        <div class="ok"><div class="n" id="nOk">0</div><div class="k">發招</div></div>
+        <div class="mis"><div class="n" id="nMis">0</div><div class="k">走火</div></div>
+        <div><div class="n" id="nNil">0</div><div class="k">沒反應</div></div>
+      </div>
+      <button class="ghost" id="resetTally" type="button">計數歸零</button>
+    </div>
+
+    <div class="panel">
+      <h2>自己的咒語</h2>
+      <div class="field">
+        <label for="customIn">輸入 3 到 8 個中文字，會多一張符</label>
+        <div class="row"><input id="customIn" type="text" maxlength="8" autocomplete="off" placeholder="例如：天地無極借法"><button id="customBtn" type="button">畫符</button></div>
+      </div>
+      <div class="field">
+        <label for="typedIn">沒有麥克風時，打字當成「聽到的話」來測判定</label>
+        <div class="row"><input id="typedIn" type="text" autocomplete="off" placeholder="例如：烈火粉甜去"><button id="typedBtn" type="button">送出</button></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>記錄</h2>
+      <ul class="log" id="log"><li><span class="hint">念過的每一句都會記在這裡，看得到系統把你的話聽成什麼。</span></li></ul>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const PY=(window.pinyinPro&&window.pinyinPro.pinyin)||null;
+const RM=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+const C={ink:"#0f1220",bone:"#efe8d6",paper:"#e8c547",cinnabar:"#d8452d",jade:"#63b79c",frost:"#8fc7e8",mute:"#9199b8",fire:"#f08a3c"};
+const MIN_SPELL=3, MAX_SPELL=8, PLAYER_HP=100, SILENCE_SEC=7;
+
+/* ---------- 咒語 ---------- */
+const SPELLS=[
+  {id:"fire",   text:"烈火焚天去", name:"火球", desc:"傷害 30"},
+  {id:"ice",    text:"寒冰封千里", name:"冰封", desc:"傷害 12，凍住妖怪 6 秒"},
+  {id:"thunder",text:"雷霆萬鈞落", name:"落雷", desc:"傷害 22，打斷妖怪蓄力"},
+  {id:"wind",   text:"狂風掃落葉", name:"風刃", desc:"三連擊，各 8"},
+  {id:"heal",   text:"聖光護我身", name:"聖光", desc:"回復自己 25"}
+];
+function compile(sp){
+  sp.chars=Array.from(sp.text);
+  if(PY){
+    sp.plain=PY(sp.text,{toneType:"none",type:"array"});
+    sp.toned=PY(sp.text,{toneType:"num",type:"array"});
+    sp.mark=PY(sp.text,{type:"array"});
+  }else{ sp.plain=sp.chars.slice(); sp.toned=sp.chars.slice(); sp.mark=[]; }
+  return sp;
+}
+SPELLS.forEach(compile);
+
+const HAN=/\p{Script=Han}/u;
+const unitCache=new Map();
+function unit(c){
+  let u=unitCache.get(c);
+  if(!u){
+    if(PY){
+      u={c,plain:new Set(PY(c,{toneType:"none",type:"array",multiple:true})),
+           toned:new Set(PY(c,{toneType:"num",type:"array",multiple:true}))};
+    }else u={c,plain:new Set([c]),toned:new Set([c])};
+    unitCache.set(c,u);
+  }
+  return u;
+}
+function toUnits(text){ return Array.from(String(text||"")).filter(c=>HAN.test(c)).map(unit); }
+function same(sp,i,u,mode){
+  if(u.c===sp.chars[i]) return true;
+  return mode==="strict" ? u.toned.has(sp.toned[i]) : u.plain.has(sp.plain[i]);
+}
+
+/* 在 units[from..] 裡找最早結束、距離 <= tol 的一段（近似子字串比對）。 */
+function findMatch(sp,units,from,tol,mode){
+  const L=sp.chars.length;
+  let prev=[],prevS=[];
+  for(let i=0;i<=L;i++){prev[i]=i;prevS[i]=from;}
+  let found=null;
+  for(let j=from;j<units.length;j++){
+    const cur=[0],curS=[j+1];
+    for(let i=1;i<=L;i++){
+      let best=prev[i-1]+(same(sp,i-1,units[j],mode)?0:1), s=prevS[i-1];
+      if(prev[i]+1<best){best=prev[i]+1;s=prevS[i];}
+      if(cur[i-1]+1<best){best=cur[i-1]+1;s=curS[i-1];}
+      cur[i]=best;curS[i]=s;
+    }
+    if(cur[L]<=tol && (!found||cur[L]<found.dist)) found={spell:sp,dist:cur[L],start:curS[L],end:j+1};
+    if(found && (found.dist===0 || j+1>=found.end+2)) return found;
+    prev=cur;prevS=curS;
+  }
+  return found;
+}
+function nextMatch(units,from,tol,mode){
+  let best=null;
+  for(const sp of SPELLS){
+    const m=findMatch(sp,units,from,tol,mode);
+    if(m && (!best || m.end<best.end || (m.end===best.end && m.dist<best.dist))) best=m;
+  }
+  return best;
+}
+function minDist(sp,units,mode){
+  const L=sp.chars.length;
+  let prev=[];for(let i=0;i<=L;i++)prev[i]=i;
+  let min=L;
+  for(let j=0;j<units.length;j++){
+    const cur=[0];
+    for(let i=1;i<=L;i++) cur[i]=Math.min(prev[i-1]+(same(sp,i-1,units[j],mode)?0:1),prev[i]+1,cur[i-1]+1);
+    if(cur[L]<min)min=cur[L];
+    prev=cur;
+  }
+  return min;
+}
+/* 聽到的句尾，對上了這張符的前幾個音 */
+function progress(sp,units,mode){
+  for(let k=Math.min(sp.chars.length,units.length);k>0;k--){
+    let ok=true;
+    for(let i=0;i<k;i++) if(!same(sp,i,units[units.length-k+i],mode)){ok=false;break;}
+    if(ok) return k;
+  }
+  return 0;
+}
+
+/* ---------- 狀態 ---------- */
+const G={
+  mode:"std", hp:PLAYER_HP, dead:false, kills:0,
+  stats:{ok:0,mis:0,nil:0},
+  foe:null, shake:0, flash:0, hurt:0
+};
+const S={engine:"pending", listening:false, starting:false, vol:{ok:false,peak:0}};
+function newFoe(){
+  const max=120+30*G.kills;
+  return {no:G.kills+1,hp:max,max,interval:Math.max(4,7-0.4*G.kills),atk:12+2*G.kills,charge:0,frozenUntil:0,flash:0,shake:0,lunge:0,dead:false,fade:1,respawn:0};
+}
+G.foe=newFoe();
+function castTol(){ return G.mode==="loose"?1:0; }
+
+/* ---------- 聽到一句話之後 ---------- */
+const hear={carry:[],timer:0,fired:0};
+const D={events:0,lastRaw:"",lang:"",watch:0};
+const ENGINE_NAME={dictation:"Claude 聽寫",webkit:"瀏覽器語音辨識",none:"無",pending:"準備中"};
+function diag(){
+  let t="診斷：引擎 "+ENGINE_NAME[S.engine]+(D.lang?"（"+D.lang+"）":"")+"，已收到 "+D.events+" 段文字";
+  if(D.lastRaw) t+="，最後一段原文「"+D.lastRaw.slice(-40)+"」";
+  $("diag").textContent=t+"。";
+}
+function watchSilence(){
+  clearTimeout(D.watch);
+  const seen=D.events;
+  D.watch=setTimeout(()=>{
+    if(S.listening&&D.events===seen) say("開麥 "+SILENCE_SEC+" 秒了，一個字都沒收到。看一下 Chrome 網址列的麥克風圖示選的是哪支麥克風，或靠近一點再念。",true);
+  },SILENCE_SEC*1000);
+}
+function onHeard(text,final,immediate){
+  const raw=String(text||"").trim();
+  if(raw){D.events++;D.lastRaw=raw;diag();}
+  const cur=toUnits(text);
+  if(cur.length===0){
+    if(raw){
+      const t=$("heardTxt"); t.classList.remove("empty"); t.classList.toggle("live",!final);
+      t.textContent=raw; $("heardPy").textContent="聽到的不是中文字，沒辦法比對咒語。";
+      if(final){G.stats.nil++;tally();addLog("nil",raw,"聽成非中文，沒辦法比對咒語。");}
+    }
+    if(!final||hear.carry.length===0) return;
+  }
+  if(hear.timer){clearTimeout(hear.timer);hear.timer=0;}
+  const units=hear.carry.concat(cur);
+  showHeard(units,final);
+  const tol=final?castTol():0;
+  let from=0,n=0,lastEnd=0;
+  while(from<units.length){
+    const m=nextMatch(units,from,tol,G.mode);
+    if(!m) break;
+    n++;
+    if(n>hear.fired){ cast(m.spell,m.dist,units.slice(m.start,m.end)); hear.fired=n; }
+    from=m.end; lastEnd=m.end;
+  }
+  if(final){
+    hear.fired=0;
+    hear.carry=units.slice(lastEnd).slice(-12);
+    if(immediate) judgeRest(); else hear.timer=setTimeout(judgeRest,1100);
+    lightTiles(hear.carry);
+  }else lightTiles(units.slice(lastEnd));
+}
+function judgeRest(){
+  const rest=hear.carry; hear.carry=[]; hear.timer=0;
+  lightTiles([]);
+  if(rest.length===0) return;
+  let best=null;
+  for(const sp of SPELLS){
+    const d=minDist(sp,rest,G.mode);
+    if(!best||d<best.dist) best={spell:sp,dist:d};
+  }
+  const limit=Math.min(castTol()+2,Math.floor(best.spell.chars.length/2));
+  if(rest.length>=2 && best.dist<=limit) misfire(best.spell,best.dist,rest);
+  else fizzle(rest);
+}
+function said(units){ return units.map(u=>u.c).join(""); }
+function marks(units){ return PY&&units.length?PY(said(units),{type:"array"}).join(" "):""; }
+
+function cast(sp,dist,units){
+  if(G.dead){ addLog("nil",said(units),"你倒下了，先按「再來一次」。"); return; }
+  const loud=S.vol.ok?(0.6+1.2*S.vol.peak):1;
+  const power=loud*(dist>0?0.6:1);
+  G.stats.ok++; tally();
+  flashFu(sp.id,"cast",900);
+  let why=sp.name+"發動";
+  if(dist>0) why+="，差 "+dist+" 個音所以威力打六折";
+  if(S.vol.ok) why+="，音量加成 ×"+loud.toFixed(1);
+  addLog("ok",said(units),why+"。");
+  FX[sp.id](power);
+}
+function misfire(sp,dist,units){
+  G.stats.mis++; tally();
+  flashFu(sp.id,"bad",500);
+  addLog("mis",said(units),"像「"+sp.text+"」但差 "+dist+" 個音，走火。"+(marks(units)?"聽成 "+marks(units):""));
+  if(G.dead) return;
+  burst(W/2,H-40,RM?10:34,C.cinnabar,260,0.7,5,300);
+  floatText(W/2,H-90,"走火 −10",C.cinnabar);
+  hurtMe(10);
+}
+function fizzle(units){
+  G.stats.nil++; tally();
+  addLog("nil",said(units),"不是咒語，什麼都沒發生。");
+  burst(W/2,H-40,8,C.mute,80,0.6,3,-60);
+  floatText(W/2,H-80,"……",C.mute);
+}
+
+/* ---------- 畫面：符咒、聽到的話、記錄 ---------- */
+function renderRack(){
+  const rack=$("rack"); rack.textContent="";
+  for(const sp of SPELLS){
+    const fu=document.createElement("div"); fu.className="fu"; fu.id="fu-"+sp.id;
+    const strip=document.createElement("div"); strip.className="strip";
+    const head=document.createElement("div"); head.className="head"; head.textContent="勅令"; strip.appendChild(head);
+    sp.chars.forEach((c,i)=>{
+      const t=document.createElement("div"); t.className="tile";
+      const b=document.createElement("b"); b.textContent=c; t.appendChild(b);
+      if(sp.mark[i]){const s=document.createElement("small"); s.textContent=sp.mark[i]; t.appendChild(s);}
+      strip.appendChild(t);
+    });
+    const what=document.createElement("div"); what.className="what";
+    const name=document.createElement("div"); name.className="name"; name.textContent=sp.name;
+    const desc=document.createElement("div"); desc.className="desc"; desc.textContent=sp.desc;
+    what.appendChild(name); what.appendChild(desc);
+    fu.appendChild(strip); fu.appendChild(what); rack.appendChild(fu);
+  }
+}
+function lightTiles(units){
+  for(const sp of SPELLS){
+    const fu=$("fu-"+sp.id); if(!fu) continue;
+    const k=units.length?progress(sp,units,G.mode):0;
+    fu.classList.toggle("lit",k>0);
+    fu.querySelectorAll(".tile").forEach((t,i)=>t.classList.toggle("on",i<k));
+  }
+}
+const fuTimers={};
+function flashFu(id,cls,ms){
+  const fu=$("fu-"+id); if(!fu) return;
+  fu.classList.remove("cast","bad"); void fu.offsetWidth; fu.classList.add(cls);
+  clearTimeout(fuTimers[id]); fuTimers[id]=setTimeout(()=>fu.classList.remove(cls),ms);
+}
+function showHeard(units,final){
+  const t=$("heardTxt");
+  if(!units.length) return;
+  t.classList.remove("empty"); t.classList.toggle("live",!final);
+  t.textContent=said(units); $("heardPy").textContent=marks(units);
+}
+let logEmpty=true;
+function addLog(kind,text,why){
+  const log=$("log");
+  if(logEmpty){log.textContent="";logEmpty=false;}
+  const li=document.createElement("li"); li.className=kind;
+  const tag=document.createElement("span"); tag.className="tag"; tag.textContent={ok:"發招",mis:"走火",nil:"沒反應"}[kind];
+  const s=document.createElement("span"); s.className="said"; s.textContent=text||"（空的）";
+  const w=document.createElement("span"); w.className="why"; w.textContent=why;
+  li.appendChild(tag); li.appendChild(s); li.appendChild(w);
+  log.insertBefore(li,log.firstChild);
+  while(log.children.length>40) log.removeChild(log.lastChild);
+}
+function tally(){ $("nOk").textContent=G.stats.ok; $("nMis").textContent=G.stats.mis; $("nNil").textContent=G.stats.nil; }
+function say(msg,warn){
+  const el=$("status"); el.textContent="";
+  const span=document.createElement("span"); if(warn) span.className="warn"; span.textContent=msg; el.appendChild(span);
+}
+const MODE_NOTE={
+  loose:"五個音錯一個也發招，但威力打六折。錯兩個才走火。",
+  std:"每個音都要對，聲調不管。錯一兩個音就走火。",
+  strict:"每個音連聲調都要對。語音辨識本來就常聽錯聲調，這檔會很難。"
+};
+function setMode(m){
+  G.mode=m; $("modeNote").textContent=MODE_NOTE[m]+(PY?"":" 拼音字庫沒載到，現在只能比對字面。");
+  const r=document.querySelector('input[name="mode"][value="'+m+'"]'); if(r) r.checked=true;
+  try{localStorage.setItem("spell-mode",m);}catch(e){}
+}
+
+/* ---------- 擂台 ---------- */
+const cv=$("cv"), ctx=cv.getContext("2d");
+const W=960,H=540,CX=W/2,CY=H*0.5;
+const parts=[],fx=[],floats=[];
+function burst(x,y,n,color,speed,life,size,grav){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, v=speed*(0.35+Math.random()*0.65);
+    parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life,max:life,color,size:size*(0.5+Math.random()),grav:grav||0});
+  }
+}
+function floatText(x,y,text,color){ floats.push({x,y,text,color,t:0}); }
+function addFx(dur,draw,end){ fx.push({t:0,dur,draw,end}); }
+function hitFoe(dmg){
+  const f=G.foe; if(f.dead) return;
+  dmg=Math.max(1,Math.round(dmg));
+  f.hp=Math.max(0,f.hp-dmg); f.flash=1; f.shake=1;
+  floatText(CX+(Math.random()-0.5)*80,CY-120,"−"+dmg,C.bone);
+  if(f.hp<=0){
+    f.dead=true; f.respawn=1.6; G.kills++;
+    burst(CX,CY,RM?16:60,C.cinnabar,320,1.1,6,200);
+    floatText(CX,CY-40,"擊破",C.paper);
+  }
+}
+function hurtMe(dmg){
+  if(G.dead) return;
+  G.hp=Math.max(0,G.hp-dmg); G.hurt=1; if(!RM) G.shake=1;
+  if(G.hp<=0){ G.dead=true; $("down").classList.add("show"); }
+}
+const FX={
+  fire(p){
+    addFx(0.38,(k)=>{
+      const x=CX+(1-k)*-120, y=H+20+(CY-H-20)*k;
+      const g=ctx.createRadialGradient(x,y,2,x,y,34);
+      g.addColorStop(0,"#fff3c2");g.addColorStop(0.4,C.fire);g.addColorStop(1,"rgba(240,138,60,0)");
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,34,0,7);ctx.fill();
+      if(!RM) parts.push({x,y,vx:(Math.random()-0.5)*60,vy:60+Math.random()*60,life:0.4,max:0.4,color:C.fire,size:4,grav:0});
+    },()=>{ burst(CX,CY,RM?12:46,C.fire,340,0.8,6,160); burst(CX,CY,RM?4:14,"#fff3c2",200,0.5,4,0); if(!RM)G.shake=0.6; hitFoe(30*p); });
+  },
+  ice(p){
+    const shards=[];for(let i=0;i<9;i++)shards.push(Math.random()*Math.PI*2);
+    addFx(0.34,(k)=>{
+      ctx.strokeStyle=C.frost;ctx.lineWidth=3;
+      for(const a of shards){
+        const r=260*(1-k)+70;
+        const x=CX+Math.cos(a)*r,y=CY+Math.sin(a)*r*0.7;
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*26,y+Math.sin(a)*26*0.7);ctx.stroke();
+      }
+    },()=>{ burst(CX,CY,RM?10:30,C.frost,220,0.9,4,60); G.foe.frozenUntil=performance.now()+6000; hitFoe(12*p); });
+  },
+  thunder(p){
+    const bolts=[];
+    for(let b=0;b<3;b++){
+      const pts=[];let x=CX+(b-1)*46+(Math.random()-0.5)*40;
+      for(let y=0;y<=CY-20;y+=28){pts.push([x,y]);x+=(Math.random()-0.5)*56;}
+      pts.push([CX+(b-1)*20,CY-10]);bolts.push(pts);
+    }
+    G.flash=RM?0.25:0.8; G.foe.charge=0; hitFoe(22*p);
+    burst(CX,CY-10,RM?8:26,C.paper,300,0.5,4,0);
+    addFx(0.4,(k)=>{
+      ctx.strokeStyle="rgba(255,244,190,"+(1-k)+")";ctx.lineWidth=5*(1-k)+1;ctx.lineJoin="round";
+      for(const pts of bolts){ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();}
+    });
+  },
+  wind(p){
+    for(let i=0;i<3;i++){
+      setTimeout(()=>{
+        const tilt=(i-1)*0.5+(Math.random()-0.5)*0.3;
+        hitFoe(8*p);
+        addFx(0.28,(k)=>{
+          ctx.save();ctx.translate(CX,CY);ctx.rotate(tilt);
+          ctx.strokeStyle="rgba(239,232,214,"+(1-k)+")";ctx.lineWidth=6*(1-k)+1;ctx.lineCap="round";
+          ctx.beginPath();ctx.arc(0,60,170,Math.PI*1.2+k*0.3,Math.PI*1.8+k*0.3);ctx.stroke();
+          ctx.restore();
+        });
+      },i*170);
+    }
+  },
+  heal(p){
+    const amount=Math.round(25*p);
+    G.hp=Math.min(PLAYER_HP,G.hp+amount);
+    floatText(W/2,H-90,"+"+amount,C.jade);
+    for(let i=0;i<(RM?10:36);i++) parts.push({x:W*0.2+Math.random()*W*0.6,y:H-10,vx:(Math.random()-0.5)*20,vy:-(80+Math.random()*140),life:1.1,max:1.1,color:C.jade,size:3+Math.random()*3,grav:0});
+  },
+  custom(p){
+    addFx(0.36,(k)=>{
+      const x=CX+(1-k)*140, y=H+20+(CY-H-20)*k;
+      ctx.save();ctx.translate(x,y);ctx.rotate(k*5);
+      ctx.fillStyle=C.paper;ctx.fillRect(-11,-26,22,52);
+      ctx.fillStyle=C.cinnabar;ctx.fillRect(-2,-18,4,36);
+      ctx.restore();
+    },()=>{ burst(CX,CY,RM?10:36,C.paper,300,0.7,5,120); hitFoe(18*p); });
+  }
+};
+function foeAttack(){
+  const f=G.foe; f.lunge=1;
+  floatText(W/2,H-90,"−"+f.atk,C.cinnabar);
+  hurtMe(f.atk);
+}
+function drawFoe(now){
+  const f=G.foe; if(f.dead&&f.fade<=0) return;
+  const frozen=now<f.frozenUntil;
+  const bob=frozen?0:Math.sin(now/620)*8;
+  const sx=(f.shake>0&&!RM)?(Math.random()-0.5)*16*f.shake:0;
+  const sc=1+f.lunge*0.4;
+  ctx.save();
+  ctx.globalAlpha=f.fade;
+  ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();ctx.ellipse(CX,CY+150,90,14,0,0,7);ctx.fill();
+  ctx.translate(CX+sx,CY+bob+f.lunge*36);ctx.scale(sc,sc);
+  // 蓄力環
+  if(f.charge>0&&!f.dead){
+    ctx.strokeStyle="rgba(232,197,71,"+(0.25+0.6*f.charge)+")";ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(0,0,128,-Math.PI/2,-Math.PI/2+Math.PI*2*f.charge);ctx.stroke();
+  }
+  ctx.strokeStyle="#3a2a22";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,-170);ctx.lineTo(0,-108);ctx.stroke();
+  ctx.fillStyle="#1c1410";ctx.fillRect(-34,-112,68,18);ctx.fillRect(-30,94,60,16);
+  ctx.strokeStyle=C.paper;ctx.lineWidth=3;
+  for(const dx of [-16,0,16]){ctx.beginPath();ctx.moveTo(dx,110);ctx.lineTo(dx+Math.sin(now/400+dx)*4,140);ctx.stroke();}
+  const g=ctx.createRadialGradient(-10,-20,10,0,0,100);
+  g.addColorStop(0,"#d9583a");g.addColorStop(0.6,"#a3301f");g.addColorStop(1,"#5e1a14");
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,86,98,0,0,7);ctx.fill();
+  ctx.strokeStyle="rgba(20,8,6,.35)";ctx.lineWidth=2;
+  for(const r of [28,56]){ctx.beginPath();ctx.ellipse(0,0,r,98,0,0,7);ctx.stroke();}
+  // 眼
+  ctx.fillStyle=C.bone;ctx.beginPath();ctx.ellipse(0,-14,32,frozen?10:27,0,0,7);ctx.fill();
+  const hot=f.charge>0.7&&!frozen;
+  ctx.fillStyle=hot?C.cinnabar:C.ink;
+  ctx.beginPath();ctx.arc(frozen?0:Math.sin(now/900)*8,-12,frozen?6:12,0,7);ctx.fill();
+  // 嘴與舌
+  ctx.strokeStyle="#1c1410";ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,36,30,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
+  if(!frozen){ctx.fillStyle="#e77b6b";ctx.beginPath();ctx.ellipse(4,64+Math.sin(now/300)*2,10,16,0,0,7);ctx.fill();}
+  if(frozen){
+    ctx.fillStyle="rgba(143,199,232,.5)";ctx.beginPath();ctx.ellipse(0,0,92,104,0,0,7);ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.7)";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-50,-60);ctx.lineTo(-20,-20);ctx.moveTo(30,-70);ctx.lineTo(55,-30);ctx.moveTo(-30,50);ctx.lineTo(-5,80);ctx.stroke();
+  }
+  if(f.flash>0){ctx.fillStyle="rgba(255,255,255,"+(0.7*f.flash)+")";ctx.beginPath();ctx.ellipse(0,0,86,98,0,0,7);ctx.fill();}
+  ctx.restore();
+}
+function drawScene(now,dt){
+  ctx.setTransform(1,0,0,1,0,0);
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,"#0b0d18");bg.addColorStop(1,"#171b30");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  if(G.shake>0&&!RM) ctx.translate((Math.random()-0.5)*14*G.shake,(Math.random()-0.5)*10*G.shake);
+  ctx.fillStyle="rgba(232,197,71,.07)";ctx.beginPath();ctx.arc(CX,CY-20,210,0,7);ctx.fill();
+  ctx.strokeStyle="rgba(232,197,71,.14)";ctx.lineWidth=1;ctx.beginPath();ctx.arc(CX,CY-20,210,0,7);ctx.stroke();
+  ctx.fillStyle="#0c0e1a";ctx.fillRect(0,H-70,W,70);
+  ctx.strokeStyle="#2b3150";ctx.beginPath();ctx.moveTo(0,H-70);ctx.lineTo(W,H-70);ctx.stroke();
+  drawFoe(now);
+  for(const e of fx) e.draw(Math.min(1,e.t/e.dur));
+  for(const p of parts){
+    ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;
+    ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);
+  }
+  ctx.globalAlpha=1;
+  ctx.textAlign="center";ctx.font='700 30px "Noto Sans TC",system-ui,sans-serif';
+  for(const f of floats){
+    ctx.globalAlpha=Math.max(0,1-f.t/1.1);ctx.fillStyle=f.color;
+    ctx.fillText(f.text,f.x,f.y-f.t*50);
+  }
+  ctx.globalAlpha=1;ctx.setTransform(1,0,0,1,0,0);
+  if(G.flash>0){ctx.fillStyle="rgba(255,244,190,"+(0.5*G.flash)+")";ctx.fillRect(0,0,W,H);}
+  if(G.hurt>0){
+    const v=ctx.createRadialGradient(CX,H/2,H*0.35,CX,H/2,W*0.62);
+    v.addColorStop(0,"rgba(216,69,45,0)");v.addColorStop(1,"rgba(216,69,45,"+(0.55*G.hurt)+")");
+    ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+  }
+}
+function update(now,dt){
+  const f=G.foe;
+  if(S.listening&&!G.dead&&!f.dead&&now>=f.frozenUntil){
+    f.charge+=dt/f.interval;
+    if(f.charge>=1){f.charge=0;foeAttack();}
+  }
+  f.flash=Math.max(0,f.flash-dt*5); f.shake=Math.max(0,f.shake-dt*4); f.lunge=Math.max(0,f.lunge-dt*3);
+  if(f.dead){
+    f.fade=Math.max(0,f.fade-dt*2); f.respawn-=dt;
+    if(f.respawn<=0) G.foe=newFoe();
+  }
+  G.shake=Math.max(0,G.shake-dt*4); G.flash=Math.max(0,G.flash-dt*4); G.hurt=Math.max(0,G.hurt-dt*2);
+  for(let i=fx.length-1;i>=0;i--){const e=fx[i];e.t+=dt;if(e.t>=e.dur){fx.splice(i,1);if(e.end)e.end();}}
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts.splice(i,1);continue;}p.vy+=p.grav*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;}
+  for(let i=floats.length-1;i>=0;i--){floats[i].t+=dt;if(floats[i].t>1.1)floats.splice(i,1);}
+  if(S.vol.ok) readVolume(dt);
+}
+function hud(){
+  const f=G.foe;
+  $("foeHp").style.width=(100*f.hp/f.max)+"%";
+  $("foeNum").textContent=f.hp+" / "+f.max;
+  $("foeName").textContent="燈籠妖　第 "+f.no+" 隻";
+  $("foeCharge").style.width=(100*f.charge)+"%";
+  $("meHp").style.width=(100*G.hp/PLAYER_HP)+"%";
+  $("meNum").textContent=G.hp+" / "+PLAYER_HP;
+  if(S.vol.ok){
+    $("volBar").style.width=(100*S.vol.peak)+"%";
+    $("volNum").textContent="威力 ×"+(0.6+1.2*S.vol.peak).toFixed(1);
+  }
+}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  update(now,dt);drawScene(now,dt);hud();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 麥克風 ---------- */
+let dict=null, rec=null, wantWebkit=false, an=null, anBuf=null;
+const LANGS=["zh-TW","zh",undefined]; let langIdx=0;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const IS_PHONE=/Android|iPhone|iPad/i.test(navigator.userAgent);
+function setMic(state){
+  S.listening=state==="listening"; S.starting=state==="starting";
+  $("mic").dataset.state=state;
+  $("micText").textContent=state==="listening"?"停止聆聽":state==="starting"?"開麥中…":"開始詠唱";
+}
+const DICT_ERR={
+  not_granted:"麥克風沒有被允許。要用的話，到這一頁的權限選單把聽寫打開；也可以先用下面的打字測試。",
+  dismissed:"剛剛的詢問被關掉了，再按一次開始。",
+  rate_limited:"同時在跑的聽寫太多，等幾秒再按一次。",
+  upstream_error:"麥克風或語音服務出錯，再按一次試試。",
+  no_gesture:"沒有接到你的點擊，再按一次。",
+  hidden:"頁面被切到背景，已停止聆聽。",
+  time_limit:"聽滿一小時了，已自動停止。"
+};
+function dictFail(code){
+  if(code==="stopped"||code==="viewer_stopped") return;
+  if(code==="unavailable"){
+    if(langIdx<LANGS.length-1){langIdx++;say("這個語言設定不支援，再按一次會換下一個設定。",true);}
+    else{S.engine="none";say("這個帳號或瀏覽器不提供聽寫。請改用電腦上的 Chrome 開這一頁，或先用下面的打字測試。",true);}
+    return;
+  }
+  say(DICT_ERR[code]||DICT_ERR.upstream_error,true);
+}
+function initDictation(d){
+  dict=d; S.engine="dictation";
+  d.onPartial(e=>onHeard(e.text,false));
+  d.onFinal(e=>onHeard(e.text,true));
+  d.onState(e=>{
+    setMic(e.state==="listening"?"listening":e.state==="starting"?"starting":e.state==="finishing"?"starting":"idle");
+    if(e.state==="listening"){ say("聽著呢。妖怪開始蓄力了，念吧。"); diag(); watchSilence(); }
+    if(e.state==="idle"){ if(e.reason&&e.reason!=="stopped"&&e.reason!=="viewer_stopped") dictFail(e.reason); else say("已停止。妖怪也停手了。"); }
+  });
+  say("麥克風就緒。按「開始詠唱」，第一次會問你要不要允許聽寫。");
+}
+function startWebkit(){
+  if(!rec){
+    rec=new SR(); rec.lang="zh-TW"; rec.continuous=!IS_PHONE; rec.interimResults=true;
+    rec.onstart=()=>{setMic("listening");say("聽著呢。妖怪開始蓄力了，念吧。");D.lang="zh-TW";diag();watchSilence();};
+    rec.onresult=ev=>{
+      let interim="";
+      for(let i=ev.resultIndex;i<ev.results.length;i++){
+        const r=ev.results[i];
+        const settled=r.isFinal&&!(IS_PHONE&&r[0].confidence===0);
+        if(settled) onHeard(r[0].transcript,true); else interim+=r[0].transcript;
+      }
+      if(interim) onHeard(interim,false);
+    };
+    rec.onerror=ev=>{
+      if(ev.error==="no-speech"||ev.error==="aborted") return;
+      wantWebkit=false; setMic("idle");
+      if(ev.error==="not-allowed"||ev.error==="service-not-allowed") say(IS_PHONE?"手機上這一頁拿不到麥克風。請改用電腦的 Chrome 開，或先用下面的打字測試。":"這個畫面拿不到麥克風。請在電腦的 Chrome 分頁或 Claude 桌面版主視窗開這一頁，或先用下面的打字測試。",true);
+      else say("語音辨識出錯（"+ev.error+"），再按一次試試。",true);
+    };
+    rec.onend=()=>{ if(wantWebkit){try{rec.start();return;}catch(e){}} setMic("idle"); };
+  }
+  wantWebkit=true; setMic("starting");
+  try{rec.start();}catch(e){}
+  if(!S.vol.ok&&!IS_PHONE) initVolume();
+}
+function initVolume(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return;
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(stream=>{
+    const AC=window.AudioContext||window.webkitAudioContext; const ac=new AC();
+    an=ac.createAnalyser(); an.fftSize=1024; anBuf=new Float32Array(an.fftSize);
+    ac.createMediaStreamSource(stream).connect(an);
+    S.vol.ok=true; $("volBox").classList.add("show");
+  }).catch(()=>{});
+}
+function readVolume(dt){
+  an.getFloatTimeDomainData(anBuf);
+  let sum=0;for(let i=0;i<anBuf.length;i++)sum+=anBuf[i]*anBuf[i];
+  const db=20*Math.log10(Math.sqrt(sum/anBuf.length)+1e-6);
+  const level=Math.max(0,Math.min(1,(db+48)/40));
+  S.vol.peak=Math.max(level,S.vol.peak-dt*0.3);
+}
+$("mic").addEventListener("click",()=>{
+  if(S.listening||S.starting){
+    if(S.engine==="dictation"&&dict) dict.stop().catch(()=>{});
+    else if(rec){wantWebkit=false;try{rec.stop();}catch(e){} setMic("idle"); say("已停止。妖怪也停手了。");}
+    return;
+  }
+  if(S.engine==="dictation"&&dict){
+    const lang=LANGS[langIdx]; D.lang=lang||"跟隨你的語言";
+    dict.start(lang?{language:lang}:undefined).catch(err=>dictFail(err&&err.code));
+  }else if(S.engine==="webkit") startWebkit();
+  else if(S.engine==="pending") say("麥克風還在準備，兩秒後再按一次。",true);
+  else say("這個環境沒有語音辨識。請用電腦上的 Chrome 開這一頁，或先用下面的打字測試。",true);
+});
+function pickEngine(){
+  let tries=0;
+  const fallback=()=>{
+    if(SR){S.engine="webkit";say("麥克風就緒（瀏覽器語音辨識）。按「開始詠唱」。");}
+    else{S.engine="none";say("這個環境沒有語音辨識。請用電腦上的 Chrome 開這一頁，或先用下面的打字測試。",true);}
+  };
+  const tryClaude=()=>{
+    const c=window.claude;
+    if(!c&&window.self===window.top){fallback();return;}
+    if(c&&typeof c.use==="function"){
+      Promise.resolve(c.use("dictation")).then(d=>{ if(d) initDictation(d); else fallback(); }).catch(fallback);
+    }else if(++tries<12) setTimeout(tryClaude,250);
+    else fallback();
+  };
+  tryClaude();
+}
+
+/* ---------- 其他操作 ---------- */
+document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener("change",()=>{ if(r.checked) setMode(r.value); }));
+$("resetTally").addEventListener("click",()=>{G.stats={ok:0,mis:0,nil:0};tally();});
+$("again").addEventListener("click",()=>{G.hp=PLAYER_HP;G.dead=false;G.kills=0;G.foe=newFoe();$("down").classList.remove("show");});
+function sendTyped(){
+  const el=$("typedIn"); const v=el.value.trim(); if(!v) return;
+  onHeard(v,true,true); el.value="";
+}
+$("typedBtn").addEventListener("click",sendTyped);
+$("typedIn").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing) sendTyped(); });
+function setCustom(text,quiet){
+  const chars=Array.from(String(text||"")).filter(c=>HAN.test(c));
+  if(chars.length<MIN_SPELL||chars.length>MAX_SPELL){ if(!quiet) say("自己的咒語要 "+MIN_SPELL+" 到 "+MAX_SPELL+" 個中文字。",true); return; }
+  const t=chars.join("");
+  if(SPELLS.some(s=>s.id!=="custom"&&s.text===t)){ if(!quiet) say("這句已經是內建的符了。",true); return; }
+  const i=SPELLS.findIndex(s=>s.id==="custom");
+  const sp=compile({id:"custom",text:t,name:"自訂",desc:"傷害 18"});
+  if(i>=0) SPELLS[i]=sp; else SPELLS.push(sp);
+  renderRack();
+  try{localStorage.setItem("spell-custom",t);}catch(e){}
+  if(!quiet) say("新符畫好了：「"+t+"」。");
+}
+$("customBtn").addEventListener("click",()=>{setCustom($("customIn").value);$("customIn").value="";});
+$("customIn").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){setCustom($("customIn").value);$("customIn").value="";} });
+
+/* ---------- 開場 ---------- */
+function start(data){
+  let mode="std",custom="";
+  try{mode=localStorage.getItem("spell-mode")||"std";custom=localStorage.getItem("spell-custom")||"";}catch(e){}
+  if(data&&data.stats) G.stats=data.stats;
+  if(data&&typeof data.kills==="number"){G.kills=data.kills;G.foe=newFoe();}
+  if(data&&typeof data.hp==="number"&&data.hp>0) G.hp=data.hp;
+  renderRack();
+  if(custom) setCustom(custom,true);
+  setMode(MODE_NOTE[mode]?mode:"std");
+  tally();
+  pickEngine();
+  requestAnimationFrame(frame);
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot) hot.snapshot(()=>({stats:G.stats,kills:G.kills,hp:G.hp}));
+if(hot&&hot.ready) hot.ready(start); else start((hot&&hot.data)||{});
+})();
+</script>
+</body>
+</html>
