@@ -363,6 +363,11 @@ const SPELLS=[
   {id:"heal",   text:"聖光護我身", name:"聖光", amount:35, cd:10, desc:"回復自己 35"}
 ];
 function spellById(id){ return SPELLS.find(s=>s.id===id); }
+/* 台灣口音常分不清、語音辨識也常聽錯的音，標準模式一律當成同一個音：
+   捲舌與不捲舌（zh/z、ch/c、sh/s）、ㄣ與ㄥ（en/eng、in/ing） */
+function fuzzy(py){
+  return String(py).replace(/^zh/,"z").replace(/^ch/,"c").replace(/^sh/,"s").replace(/eng$/,"en").replace(/ing$/,"in");
+}
 function compile(sp){
   sp.chars=Array.from(sp.text);
   if(PY){
@@ -370,6 +375,7 @@ function compile(sp){
     sp.toned=PY(sp.text,{toneType:"num",type:"array"});
     sp.mark=PY(sp.text,{type:"array"});
   }else{ sp.plain=sp.chars.slice(); sp.toned=sp.chars.slice(); sp.mark=[]; }
+  sp.fuzzy=sp.plain.map(fuzzy);
   return sp;
 }
 SPELLS.forEach(compile);
@@ -383,6 +389,7 @@ function unit(c){
       u={c,plain:new Set(PY(c,{toneType:"none",type:"array",multiple:true})),
            toned:new Set(PY(c,{toneType:"num",type:"array",multiple:true}))};
     }else u={c,plain:new Set([c]),toned:new Set([c])};
+    u.fuzzy=new Set(Array.from(u.plain).map(fuzzy));
     unitCache.set(c,u);
   }
   return u;
@@ -390,7 +397,7 @@ function unit(c){
 function toUnits(text){ return Array.from(String(text||"")).filter(c=>HAN.test(c)).map(unit); }
 function same(sp,i,u,mode){
   if(u.c===sp.chars[i]) return true;
-  return mode==="strict" ? u.toned.has(sp.toned[i]) : u.plain.has(sp.plain[i]);
+  return mode==="strict" ? u.toned.has(sp.toned[i]) : u.fuzzy.has(sp.fuzzy[i]);
 }
 
 /* 在 units[from..] 裡找最早結束、距離 <= tol 的一段（近似子字串比對）。 */
@@ -641,8 +648,8 @@ function say(msg,warn){
 }
 const MODE_NOTE={
   loose:"錯一個音也發招，但威力打六折。錯兩個就啞火。",
-  std:"每個音都要對，聲調不管。錯一兩個音就啞火，不扣血。",
-  strict:"每個音連聲調都要對。語音辨識本來就常聽錯聲調，這檔會很難。"
+  std:"每個音都要對，聲調不管；捲舌不捲舌、ㄣ跟ㄥ分不清也算對。錯一兩個音就啞火，不扣血。",
+  strict:"每個音連聲調、捲舌、ㄣㄥ都要對。語音辨識本來就常聽錯聲調，這檔會很難。"
 };
 function setMode(m){
   G.mode=m; $("modeNote").textContent=MODE_NOTE[m]+(PY?"":" 拼音字庫沒載到，現在只能比對字面。");
