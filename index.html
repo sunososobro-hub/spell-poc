@@ -323,6 +323,32 @@ const BAL={
 };
 const PLAYER_HP=BAL.playerHp;
 
+/* ---------- 統計：只累加次數，不送任何個人資料 ---------- */
+const STAT={base:"https://abacus.jasoncameron.dev",ns:"sunoso-spell-poc",host:"sunososobro-hub.github.io",tzHours:8};
+const statOnce=new Set();
+function statOn(){
+  try{ if(localStorage.getItem("spell-nostat")) return false; }catch(e){}
+  return location.hostname===STAT.host&&window.self===window.top;
+}
+function dayKey(){ return new Date(Date.now()+STAT.tzHours*3600*1000).toISOString().slice(0,10).replace(/-/g,""); }
+function hit(key){ try{ fetch(STAT.base+"/hit/"+STAT.ns+"/"+key,{keepalive:true}).catch(()=>{}); }catch(e){} }
+/* once：這次開頁只記一次；daily：同時記到當天的格子 */
+function track(ev,once,daily){
+  if(!statOn()) return;
+  if(once){ if(statOnce.has(ev)) return; statOnce.add(ev); }
+  hit(ev);
+  if(daily) hit("d-"+dayKey()+"-"+ev);
+}
+function trackVisit(){
+  track("visit",true,true);
+  try{
+    const today=dayKey(), first=localStorage.getItem("spell-first"), last=localStorage.getItem("spell-last");
+    if(!first){ localStorage.setItem("spell-first",today); track("newvisitor",true,false); }
+    else if(first!==today&&last!==today) track("returning",true,false);
+    localStorage.setItem("spell-last",today);
+  }catch(e){}
+}
+
 /* ---------- 咒語 ---------- */
 const SPELLS=[
   {id:"fire",   text:"烈火焚天去", name:"火球", amount:30, cd:6,  desc:"傷害 30"},
@@ -500,6 +526,7 @@ function cast(sp,dist,units){
   const power=loud*(dist>0?BAL.loosePower:1);
   G.cdUntil[sp.id]=performance.now()+sp.cd*1000;
   G.stats.ok++; G.run.casts++; tally();
+  track("cast",true,true);
   flashFu(sp.id,"cast",900);
   let why=sp.name+"發動";
   if(dist>0) why+="，差 "+dist+" 個音所以威力打六折";
@@ -651,11 +678,13 @@ function beginOrResume(){
   if(G.run.state==="paused"){ G.run.state="running"; say("繼續，還剩 "+Math.ceil(G.run.left)+" 秒。"); return; }
   if(G.run.state==="running") return;
   resetRun(); G.run.state="running";
+  track("mic",true,true);
   say("聽著呢。"+BAL.runSec+" 秒開始，念吧。");
 }
 function endRun(reason){
   if(G.run.state==="over") return;
   G.run.state="over"; G.run.reason=reason;
+  track("run",false,false);
   stopMic();
   $("endTitle").textContent=reason==="dead"?"你倒下了":"時間到";
   $("endKills").textContent=G.kills;
@@ -984,6 +1013,7 @@ $("share").addEventListener("click",()=>{
   const here=window.self===window.top?" 換你喊："+location.href:"";
   const text="我在「開口施法」"+BAL.runSec+" 秒喊爆 "+G.kills+" 隻燈籠妖，啞火 "+G.run.duds+" 次。"+here;
   const note=$("shareNote");
+  track("share",false,false);
   const copy=()=>{
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>{note.textContent="戰績已複製，貼給朋友吧。";}).catch(()=>{note.textContent=text;});
     else note.textContent=text;
@@ -1020,6 +1050,7 @@ function start(){
   setMode(MODE_NOTE[mode]?mode:"std");
   tally();
   pickEngine();
+  trackVisit();
   requestAnimationFrame(frame);
 }
 start();

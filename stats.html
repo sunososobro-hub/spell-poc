@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>開口施法 數字</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 版面：上面一排漏斗數字，中間新客與回訪，下面七天明細表。與遊戲頁同一套夜色。 */
+  --ink:#0f1220; --ink-2:#181c30; --line:#2b3150;
+  --bone:#efe8d6; --mute:#9199b8; --paper:#e8c547; --cinnabar:#d8452d;
+  --display:"LXGW WenKai TC","BiauKai","DFKai-SB","Kaiti TC","KaiTi",serif;
+  --body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--ink);color:var(--bone);font-family:var(--body);font-size:15px;line-height:1.6}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
+h1{font-family:var(--display);font-size:clamp(26px,5vw,36px);letter-spacing:.12em;margin:0;color:var(--paper)}
+h2{font-family:var(--display);font-size:18px;letter-spacing:.14em;margin:0}
+.mute{color:var(--mute);font-size:13px;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:transparent;border-radius:4px;padding:6px 12px}
+button:hover{border-color:var(--paper);color:var(--paper)}
+:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+.funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{border:1px solid var(--line);background:var(--ink-2);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tile .k{font-size:13px;color:var(--mute)}
+.tile .n{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile .r{font-size:13px;color:var(--bone);font-variant-numeric:tabular-nums;min-height:1.6em}
+.meter{height:4px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--paper);border-radius:2px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--ink-2)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--mute);font-size:13px}
+tr:last-child td{border-bottom:0}
+.warn{color:var(--paper)}
+label.opt{display:flex;gap:8px;align-items:center;font-size:14px}
+ul.notes{margin:0;padding-left:1.2em;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>開口施法 數字</h1>
+    <div><button id="reload" type="button">重新整理</button></div>
+  </header>
+  <p class="mute" id="state">讀取中…</p>
+
+  <section class="funnel" aria-label="漏斗">
+    <div class="tile"><div class="k">開頁</div><div class="n" id="n-visit">—</div><div class="r">所有進來的次數</div><div class="meter"><i id="m-visit"></i></div></div>
+    <div class="tile"><div class="k">開麥</div><div class="n" id="n-mic">—</div><div class="r" id="r-mic"></div><div class="meter"><i id="m-mic"></i></div></div>
+    <div class="tile"><div class="k">發出第一招</div><div class="n" id="n-cast">—</div><div class="r" id="r-cast"></div><div class="meter"><i id="m-cast"></i></div></div>
+    <div class="tile"><div class="k">玩完的局數</div><div class="n" id="n-run">—</div><div class="r" id="r-run"></div></div>
+    <div class="tile"><div class="k">按分享</div><div class="n" id="n-share">—</div><div class="r" id="r-share"></div></div>
+  </section>
+
+  <section class="pair" aria-label="新客與回訪">
+    <div class="tile"><div class="k">新裝置</div><div class="n" id="n-newvisitor">—</div><div class="r">第一次來的瀏覽器</div></div>
+    <div class="tile"><div class="k">隔天以後又回來</div><div class="n" id="n-returning">—</div><div class="r" id="r-returning"></div></div>
+  </section>
+
+  <section>
+    <h2>最近七天</h2>
+    <p class="mute">日期以台灣時間計。</p>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>日期</th><th>開頁</th><th>開麥</th><th>發招</th><th>發招率</th></tr></thead>
+        <tbody id="days"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <label class="opt"><input type="checkbox" id="nostat"> 這台裝置不計入統計（自己測試時勾起來）</label>
+  </section>
+
+  <ul class="notes">
+    <li>開頁、開麥、發出第一招都是「每次開頁最多記一次」，所以比例可以直接看成人次的轉換率。</li>
+    <li>這是粗估：計數器是公開的，有心人可以灌水；同一個人換瀏覽器會算成新裝置。</li>
+    <li>只累加次數，不記任何人的聲音、文字或身分。計數放在第三方的免費服務，半年沒人碰會歸零。</li>
+  </ul>
+</div>
+<script>
+(function(){
+"use strict";
+const STAT={base:"https://abacus.jasoncameron.dev",ns:"sunoso-spell-poc",tzHours:8,days:7};
+const TOTALS=["visit","mic","cast","run","share","newvisitor","returning"];
+const DAILY=["visit","mic","cast"];
+const $=id=>document.getElementById(id);
+function dayKey(offset){ return new Date(Date.now()+STAT.tzHours*3600*1000-offset*86400*1000).toISOString().slice(0,10); }
+/* 回傳數字；鍵不存在算 0；被限流或連不上回傳 null */
+function get(key){
+  return fetch(STAT.base+"/get/"+STAT.ns+"/"+key,{cache:"no-store"}).then(r=>{
+    if(r.status===404) return 0;
+    if(!r.ok) return null;
+    return r.json().then(j=>typeof j.value==="number"?j.value:null);
+  }).catch(()=>null);
+}
+function pct(a,b){ return (a==null||b==null||b===0)?"":Math.round(100*a/b)+"%"; }
+function num(v){ return v==null?"—":v.toLocaleString("zh-TW"); }
+function load(){
+  $("state").textContent="讀取中…"; $("state").className="mute";
+  const jobs=[];
+  TOTALS.forEach(k=>jobs.push(get(k)));
+  const dates=[];
+  for(let d=0;d<STAT.days;d++){ const iso=dayKey(d); dates.push(iso); DAILY.forEach(k=>jobs.push(get("d-"+iso.replace(/-/g,"")+"-"+k))); }
+  Promise.all(jobs).then(vals=>{
+    const t={}; TOTALS.forEach((k,i)=>t[k]=vals[i]);
+    TOTALS.forEach(k=>{ $("n-"+k).textContent=num(t[k]); });
+    $("r-mic").textContent=pct(t.mic,t.visit)?"開頁的 "+pct(t.mic,t.visit):"";
+    $("r-cast").textContent=pct(t.cast,t.visit)?"開頁的 "+pct(t.cast,t.visit)+(pct(t.cast,t.mic)?"，開麥的 "+pct(t.cast,t.mic):""):"";
+    $("r-run").textContent=(t.run!=null&&t.cast)?"平均每個發招的人 "+(t.run/t.cast).toFixed(1)+" 局":"";
+    $("r-share").textContent=pct(t.share,t.run)?"每 100 局 "+Math.round(100*t.share/t.run)+" 次":"";
+    $("r-returning").textContent=pct(t.returning,t.newvisitor)?"相當於新裝置的 "+pct(t.returning,t.newvisitor):"";
+    const base=t.visit||0;
+    ["visit","mic","cast"].forEach(k=>{ $("m-"+k).style.width=(base&&t[k]!=null?Math.min(100,100*t[k]/base):0)+"%"; });
+    const body=$("days"); body.textContent="";
+    dates.forEach((iso,d)=>{
+      const o=TOTALS.length+d*DAILY.length, v=vals[o], m=vals[o+1], c=vals[o+2];
+      const tr=document.createElement("tr");
+      [iso.slice(5).replace("-","/")+(d===0?" 今天":""),num(v),num(m),num(c),pct(c,v)||"—"].forEach(x=>{const td=document.createElement("td");td.textContent=x;tr.appendChild(td);});
+      body.appendChild(tr);
+    });
+    const failed=vals.some(v=>v==null);
+    $("state").textContent=failed?"有些數字沒讀到（計數服務忙線），等十秒按「重新整理」。":"更新於 "+new Date().toLocaleTimeString("zh-TW");
+    $("state").className=failed?"mute warn":"mute";
+  });
+}
+$("reload").addEventListener("click",load);
+const box=$("nostat");
+try{ box.checked=!!localStorage.getItem("spell-nostat"); }catch(e){}
+box.addEventListener("change",()=>{ try{ if(box.checked) localStorage.setItem("spell-nostat","1"); else localStorage.removeItem("spell-nostat"); }catch(e){} });
+load();
+})();
+</script>
+</body>
+</html>
