@@ -77,6 +77,7 @@ header p{margin:0;color:var(--mute);flex:1 1 320px;max-width:46em;text-wrap:pret
 .hud .num{font-variant-numeric:tabular-nums;color:var(--mute)}
 .me-box{display:flex;align-items:center;gap:10px}
 .me-box .bar{width:clamp(110px,24vw,220px)}
+.combo{font-family:var(--display);color:var(--paper);letter-spacing:.06em;font-variant-numeric:tabular-nums}
 .vol-box{display:none;align-items:center;gap:8px;color:var(--mute)}
 .vol-box.show{display:flex}
 .vol-box .bar{width:clamp(80px,16vw,150px);height:6px}
@@ -228,7 +229,7 @@ h2{font-family:var(--display);font-size:18px;letter-spacing:.14em;margin:0;font-
 <div class="wrap">
   <header>
     <h1>開口施法</h1>
-    <p>按下開始，60 秒內對麥克風念出符上的字，看你能擊破幾隻。每個音都對才發招，差一兩個音會啞火，亂喊什麼都不會發生。</p>
+    <p>按下開始，60 秒內對麥克風念出符上的字，看你能擊破幾隻。每個音都對才發招，連續念對威力會一路疊上去；差一兩個音會啞火、連擊歸零，亂喊什麼都不會發生。</p>
   </header>
 
   <section class="arena" aria-label="擂台">
@@ -240,6 +241,7 @@ h2{font-family:var(--display);font-size:18px;letter-spacing:.14em;margin:0;font-
     </div>
     <div class="hud bottom">
       <div class="me-box"><span class="who">你</span><div class="bar me"><i id="meHp"></i></div><span class="num" id="meNum">100 / 100</span></div>
+      <div class="combo" id="combo"></div>
       <div class="vol-box" id="volBox"><span>音量</span><div class="bar vol"><i id="volBar" style="width:0"></i></div><span class="num" id="volNum">威力 ×1.0</span></div>
     </div>
     <div class="clock" aria-label="剩餘秒數"><span id="clock">60</span><small>秒</small></div>
@@ -317,8 +319,11 @@ const MIN_SPELL=3, MAX_SPELL=8, SILENCE_SEC=7;
 const BAL={
   runSec:60, playerHp:100,
   foeHp:80, foeHpStep:20,            // 每擊破一隻，下一隻多 20 血
-  foeAtk:15, foeAtkStep:3,           // 妖怪一下的傷害
-  foeInterval:6, foeIntervalStep:0.4, foeIntervalMin:3.5,   // 幾秒打一下
+  foeAtk:12, foeAtkStep:4,           // 妖怪一下的傷害；每擊破一隻更痛，威脅跟著玩家實力長
+  foeInterval:6, foeIntervalStep:0.3, foeIntervalMin:4,   // 幾秒打一下
+  respawnSec:1, carryCharge:true,    // 下一隻接手上一隻的蓄力，光靠殺得快躲不掉
+  comboStep:0.1, comboMax:2,         // 連續念對，每招多一成威力，最多兩倍
+  thunderKeep:0.5,                   // 落雷打掉一半蓄力（不是歸零，鎖不死妖怪）
   freezeSec:4, loosePower:0.6, windHits:3, customDmg:18, customCd:4
 };
 const PLAYER_HP=BAL.playerHp;
@@ -352,10 +357,10 @@ function trackVisit(){
 /* ---------- 咒語 ---------- */
 const SPELLS=[
   {id:"fire",   text:"烈火焚天去", name:"火球", amount:30, cd:6,  desc:"傷害 30"},
-  {id:"ice",    text:"寒冰封千里", name:"冰封", amount:12, cd:10, desc:"傷害 12，凍住妖怪 "+BAL.freezeSec+" 秒"},
-  {id:"thunder",text:"雷霆萬鈞落", name:"落雷", amount:22, cd:5,  desc:"傷害 22，打斷妖怪蓄力"},
+  {id:"ice",    text:"寒冰封千里", name:"冰封", amount:12, cd:8,  desc:"傷害 12，凍住妖怪 "+BAL.freezeSec+" 秒"},
+  {id:"thunder",text:"雷霆萬鈞落", name:"落雷", amount:22, cd:5,  desc:"傷害 22，打掉妖怪一半蓄力"},
   {id:"wind",   text:"狂風掃落葉", name:"風刃", amount:8,  cd:4,  desc:BAL.windHits+" 連擊，各 8"},
-  {id:"heal",   text:"聖光護我身", name:"聖光", amount:25, cd:12, desc:"回復自己 25"}
+  {id:"heal",   text:"聖光護我身", name:"聖光", amount:35, cd:10, desc:"回復自己 35"}
 ];
 function spellById(id){ return SPELLS.find(s=>s.id===id); }
 function compile(sp){
@@ -444,7 +449,7 @@ const G={
   stats:{ok:0,mis:0,nil:0},
   foe:null, shake:0, flash:0, hurt:0,
   cdUntil:{},
-  run:{state:"idle",left:BAL.runSec,dmg:0,casts:0,duds:0,nils:0,dudBy:{},reason:""}   // idle 練習 / running / paused / over
+  run:{state:"idle",left:BAL.runSec,dmg:0,casts:0,duds:0,nils:0,dudBy:{},reason:"",streak:0,bestStreak:0}   // idle 練習 / running / paused / over
 };
 const S={engine:"pending", listening:false, starting:false, vol:{ok:false,peak:0}};
 function newFoe(){
@@ -517,13 +522,16 @@ function judgeRest(){
 function said(units){ return units.map(u=>u.c).join(""); }
 function marks(units){ return PY&&units.length?PY(said(units),{type:"array"}).join(" "):""; }
 
+function comboMult(){ return Math.min(BAL.comboMax,1+BAL.comboStep*G.run.streak); }
 function cdLeft(id){ return Math.max(0,((G.cdUntil[id]||0)-performance.now())/1000); }
 function cast(sp,dist,units){
   if(G.run.state==="over"){ addLog("nil",said(units),"這局結束了，按「再來一次」。"); return; }
   const wait=cdLeft(sp.id);
   if(wait>0){ G.stats.nil++; G.run.nils++; tally(); addLog("nil",said(units),sp.name+"還在冷卻，剩 "+Math.ceil(wait)+" 秒。"); floatText(W/2,H-80,"冷卻中",C.mute); return; }
   const loud=S.vol.ok?(0.6+1.2*S.vol.peak):1;
+  const combo=comboMult();
   const power=loud*(dist>0?BAL.loosePower:1);
+  G.run.streak++; G.run.bestStreak=Math.max(G.run.bestStreak,G.run.streak);
   G.cdUntil[sp.id]=performance.now()+sp.cd*1000;
   G.stats.ok++; G.run.casts++; tally();
   track("cast",true,true);
@@ -531,8 +539,9 @@ function cast(sp,dist,units){
   let why=sp.name+"發動";
   if(dist>0) why+="，差 "+dist+" 個音所以威力打六折";
   if(S.vol.ok) why+="，音量加成 ×"+loud.toFixed(1);
+  if(combo>1&&sp.id!=="heal") why+="，連擊加成 ×"+combo.toFixed(1);
   addLog("ok",said(units),why+"。");
-  FX[sp.id](power,sp);
+  FX[sp.id](sp.id==="heal"?power:power*combo,sp);
 }
 /* 找出最像的那一段，回報是哪幾個字沒對上 */
 function nearest(sp,units,mode){
@@ -546,6 +555,7 @@ function nearest(sp,units,mode){
 }
 function misfire(sp,dist,units){
   G.stats.mis++; G.run.duds++; G.run.dudBy[sp.id]=(G.run.dudBy[sp.id]||0)+1; tally();
+  const broke=G.run.streak>=2; G.run.streak=0;
   flashFu(sp.id,"bad",500);
   const n=nearest(sp,units,G.mode);
   let detail="少念或多念了字";
@@ -555,7 +565,7 @@ function misfire(sp,dist,units){
   }
   addLog("mis",said(units),"差一點就是「"+sp.text+"」："+detail+"。啞火，不扣血。");
   burst(W/2,H-40,RM?6:16,C.mute,120,0.7,4,-80);
-  floatText(W/2,H-90,"啞火",C.paper);
+  floatText(W/2,H-90,broke?"啞火　連擊中斷":"啞火",C.paper);
 }
 function fizzle(units){
   G.stats.nil++; G.run.nils++; tally();
@@ -659,7 +669,7 @@ function hitFoe(dmg){
   f.hp=Math.max(0,f.hp-dmg); f.flash=1; f.shake=1;
   floatText(CX+(Math.random()-0.5)*80,CY-120,"−"+dmg,C.bone);
   if(f.hp<=0){
-    f.dead=true; f.respawn=1.6; G.kills++;
+    f.dead=true; f.respawn=BAL.respawnSec; G.kills++;
     burst(CX,CY,RM?16:60,C.cinnabar,320,1.1,6,200);
     floatText(CX,CY-40,"擊破",C.paper);
   }
@@ -671,7 +681,7 @@ function hurtMe(dmg){
 }
 function resetRun(){
   G.hp=PLAYER_HP; G.kills=0; G.foe=newFoe(); G.cdUntil={};
-  G.run={state:"idle",left:BAL.runSec,dmg:0,casts:0,duds:0,nils:0,dudBy:{},reason:""};
+  G.run={state:"idle",left:BAL.runSec,dmg:0,casts:0,duds:0,nils:0,dudBy:{},reason:"",streak:0,bestStreak:0};
   $("result").classList.remove("show"); $("shareNote").textContent="";
 }
 function beginOrResume(){
@@ -690,7 +700,7 @@ function endRun(reason){
   $("endKills").textContent=G.kills;
   let worst=null;
   for(const id in G.run.dudBy) if(!worst||G.run.dudBy[id]>G.run.dudBy[worst]) worst=id;
-  const rows=[["總傷害",G.run.dmg],["發招",G.run.casts+" 次"],["啞火",G.run.duds+" 次"],["沒反應",G.run.nils+" 次"],["最常啞火",worst&&spellById(worst)?spellById(worst).name:"無"]];
+  const rows=[["總傷害",G.run.dmg],["發招",G.run.casts+" 次"],["啞火",G.run.duds+" 次"],["沒反應",G.run.nils+" 次"],["最高連擊",G.run.bestStreak],["最常啞火",worst&&spellById(worst)?spellById(worst).name:"無"]];
   const dl=$("endStats"); dl.textContent="";
   for(const r of rows){
     const d=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
@@ -728,7 +738,7 @@ const FX={
       for(let y=0;y<=CY-20;y+=28){pts.push([x,y]);x+=(Math.random()-0.5)*56;}
       pts.push([CX+(b-1)*20,CY-10]);bolts.push(pts);
     }
-    G.flash=RM?0.25:0.8; G.foe.charge=0; hitFoe(sp.amount*p);
+    G.flash=RM?0.25:0.8; G.foe.charge*=BAL.thunderKeep; hitFoe(sp.amount*p);
     burst(CX,CY-10,RM?8:26,C.paper,300,0.5,4,0);
     addFx(0.4,(k)=>{
       ctx.strokeStyle="rgba(255,244,190,"+(1-k)+")";ctx.lineWidth=5*(1-k)+1;ctx.lineJoin="round";
@@ -851,7 +861,7 @@ function update(now,dt){
   f.flash=Math.max(0,f.flash-dt*5); f.shake=Math.max(0,f.shake-dt*4); f.lunge=Math.max(0,f.lunge-dt*3);
   if(f.dead){
     f.fade=Math.max(0,f.fade-dt*2); f.respawn-=dt;
-    if(f.respawn<=0) G.foe=newFoe();
+    if(f.respawn<=0){ const carry=BAL.carryCharge?f.charge:0; G.foe=newFoe(); G.foe.charge=carry; }
   }
   G.shake=Math.max(0,G.shake-dt*4); G.flash=Math.max(0,G.flash-dt*4); G.hurt=Math.max(0,G.hurt-dt*2);
   for(let i=fx.length-1;i>=0;i--){const e=fx[i];e.t+=dt;if(e.t>=e.dur){fx.splice(i,1);if(e.end)e.end();}}
@@ -868,6 +878,8 @@ function hud(){
   $("meHp").style.width=(100*G.hp/PLAYER_HP)+"%";
   $("meNum").textContent=G.hp+" / "+PLAYER_HP;
   $("clock").textContent=Math.ceil(G.run.left);
+  const comboTxt=G.run.streak>=2?"連擊 "+G.run.streak+"　威力 ×"+comboMult().toFixed(1):"";
+  if($("combo").textContent!==comboTxt) $("combo").textContent=comboTxt;
   for(const sp of SPELLS){
     const left=cdLeft(sp.id), fu=$("fu-"+sp.id), cd=$("cd-"+sp.id);
     if(!fu||!cd) continue;
