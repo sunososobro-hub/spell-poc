@@ -80,12 +80,24 @@ header p{margin:0;color:var(--mute);flex:1 1 320px;max-width:46em;text-wrap:pret
 .vol-box{display:none;align-items:center;gap:8px;color:var(--mute)}
 .vol-box.show{display:flex}
 .vol-box .bar{width:clamp(80px,16vw,150px);height:6px}
-.down{
-  position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-  background:rgba(11,13,24,.82);
+.clock{
+  position:absolute;top:8px;right:14px;pointer-events:none;
+  font-family:var(--display);font-size:24px;color:var(--paper);font-variant-numeric:tabular-nums;
 }
-.down.show{display:flex}
-.down strong{font-family:var(--display);font-size:34px;letter-spacing:.2em;color:var(--cinnabar)}
+.clock small{font-size:12px;color:var(--mute);margin-left:2px}
+.result{
+  display:none;border:1px solid var(--paper);border-radius:6px;background:var(--ink-2);
+  padding:20px;flex-direction:column;align-items:center;gap:12px;text-align:center;
+}
+.result.show{display:flex}
+.result strong{font-family:var(--display);font-size:26px;letter-spacing:.2em;color:var(--cinnabar)}
+.result .score{font-family:var(--display);font-size:64px;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
+.result .score small{font-size:18px;color:var(--bone);margin-left:8px;letter-spacing:.1em}
+.endstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px 16px;margin:0;width:100%;max-width:560px}
+.endstats div{border-top:2px solid var(--line);padding-top:6px}
+.endstats dt{font-size:12px;color:var(--mute)}
+.endstats dd{margin:0;font-size:20px;font-variant-numeric:tabular-nums}
+.result .row{justify-content:center;flex-wrap:wrap}
 
 /* 詠唱列 */
 .chant{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
@@ -139,6 +151,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .fu.cast .strip{background:#fff3b8;animation:burn .9s}
 .fu.cast .tile b{color:var(--cinnabar)}
 .fu.bad .strip{animation:bad .5s}
+.fu.cool .strip{filter:grayscale(.85) brightness(.55)}
+.fu .cd{font-size:12px;color:var(--paper);min-height:1.5em;font-variant-numeric:tabular-nums}
+.tile.miss{background:var(--cinnabar);border-radius:3px;width:100%}
+.tile.miss b,.tile.miss small{color:#fff}
 @keyframes burn{0%{filter:brightness(2.2)}100%{filter:none}}
 @keyframes bad{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .fu .name{font-family:var(--display);font-size:18px;letter-spacing:.1em}
@@ -184,11 +200,23 @@ h2{font-family:var(--display);font-size:18px;letter-spacing:.14em;margin:0;font-
 .log .hint{color:var(--mute);display:block}
 
 @media (max-width:560px){
+  /* 手機：符咒改成橫排小抄，放在擂台正下方，邊玩邊看得到 */
+  .wrap{gap:14px;padding-top:16px}
+  header{order:0}.arena{order:1}.rack{order:2}.result{order:3}.chant{order:4}.panels{order:5}
+  header p{font-size:13px}
+  .rack{grid-template-columns:1fr;gap:6px}
+  .fu{flex-direction:row;align-items:center;gap:10px}
+  .strip{flex-direction:row;clip-path:none;padding:3px 8px;border-radius:3px;gap:3px;flex:none}
+  .strip .head,.tile small{display:none}
+  .tile.miss{width:auto;padding:2px 3px}
+  .fu .what{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
+  .fu .name{font-size:15px}
+  .fu .cd{min-height:0}
   .chant{grid-template-columns:1fr}
   .heard{border-left:0;border-top:3px solid var(--line);padding:12px 0 0}
   .hud{font-size:11px;padding:6px 8px}
   .hud .who{font-size:13px}
-  .tile b{font-size:28px}
+  .tile b{font-size:23px}
 }
 @media (prefers-reduced-motion:reduce){
   .mic .dot,.fu.cast .strip,.fu.bad .strip{animation:none}
@@ -200,7 +228,7 @@ h2{font-family:var(--display);font-size:18px;letter-spacing:.14em;margin:0;font-
 <div class="wrap">
   <header>
     <h1>開口施法</h1>
-    <p>按下開始，對麥克風念出符上的字。每個音都對才發招，差一兩個音會走火炸到自己，亂喊什麼都不會發生。</p>
+    <p>按下開始，60 秒內對麥克風念出符上的字，看你能擊破幾隻。每個音都對才發招，差一兩個音會啞火，亂喊什麼都不會發生。</p>
   </header>
 
   <section class="arena" aria-label="擂台">
@@ -214,10 +242,18 @@ h2{font-family:var(--display);font-size:18px;letter-spacing:.14em;margin:0;font-
       <div class="me-box"><span class="who">你</span><div class="bar me"><i id="meHp"></i></div><span class="num" id="meNum">100 / 100</span></div>
       <div class="vol-box" id="volBox"><span>音量</span><div class="bar vol"><i id="volBar" style="width:0"></i></div><span class="num" id="volNum">威力 ×1.0</span></div>
     </div>
-    <div class="down" id="down">
-      <strong>你倒下了</strong>
+    <div class="clock" aria-label="剩餘秒數"><span id="clock">60</span><small>秒</small></div>
+  </section>
+
+  <section class="result" id="result" aria-live="polite">
+    <strong id="endTitle">時間到</strong>
+    <div class="score"><span id="endKills">0</span><small>隻擊破</small></div>
+    <dl class="endstats" id="endStats"></dl>
+    <div class="row">
       <button class="ghost" id="again" type="button">再來一次</button>
+      <button class="ghost" id="share" type="button">分享戰績</button>
     </div>
+    <p class="note" id="shareNote"></p>
   </section>
 
   <section class="chant" aria-label="詠唱">
@@ -243,7 +279,7 @@ h2{font-family:var(--display);font-size:18px;letter-spacing:.14em;margin:0;font-
       <p class="note" id="modeNote"></p>
       <div class="tally">
         <div class="ok"><div class="n" id="nOk">0</div><div class="k">發招</div></div>
-        <div class="mis"><div class="n" id="nMis">0</div><div class="k">走火</div></div>
+        <div class="mis"><div class="n" id="nMis">0</div><div class="k">啞火</div></div>
         <div><div class="n" id="nNil">0</div><div class="k">沒反應</div></div>
       </div>
       <button class="ghost" id="resetTally" type="button">計數歸零</button>
@@ -276,16 +312,26 @@ const $=id=>document.getElementById(id);
 const PY=(window.pinyinPro&&window.pinyinPro.pinyin)||null;
 const RM=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 const C={ink:"#0f1220",bone:"#efe8d6",paper:"#e8c547",cinnabar:"#d8452d",jade:"#63b79c",frost:"#8fc7e8",mute:"#9199b8",fire:"#f08a3c"};
-const MIN_SPELL=3, MAX_SPELL=8, PLAYER_HP=100, SILENCE_SEC=7;
+const MIN_SPELL=3, MAX_SPELL=8, SILENCE_SEC=7;
+/* 平衡數值集中在這裡 */
+const BAL={
+  runSec:60, playerHp:100,
+  foeHp:80, foeHpStep:20,            // 每擊破一隻，下一隻多 20 血
+  foeAtk:15, foeAtkStep:3,           // 妖怪一下的傷害
+  foeInterval:6, foeIntervalStep:0.4, foeIntervalMin:3.5,   // 幾秒打一下
+  freezeSec:4, loosePower:0.6, windHits:3, customDmg:18, customCd:4
+};
+const PLAYER_HP=BAL.playerHp;
 
 /* ---------- 咒語 ---------- */
 const SPELLS=[
-  {id:"fire",   text:"烈火焚天去", name:"火球", desc:"傷害 30"},
-  {id:"ice",    text:"寒冰封千里", name:"冰封", desc:"傷害 12，凍住妖怪 6 秒"},
-  {id:"thunder",text:"雷霆萬鈞落", name:"落雷", desc:"傷害 22，打斷妖怪蓄力"},
-  {id:"wind",   text:"狂風掃落葉", name:"風刃", desc:"三連擊，各 8"},
-  {id:"heal",   text:"聖光護我身", name:"聖光", desc:"回復自己 25"}
+  {id:"fire",   text:"烈火焚天去", name:"火球", amount:30, cd:6,  desc:"傷害 30"},
+  {id:"ice",    text:"寒冰封千里", name:"冰封", amount:12, cd:10, desc:"傷害 12，凍住妖怪 "+BAL.freezeSec+" 秒"},
+  {id:"thunder",text:"雷霆萬鈞落", name:"落雷", amount:22, cd:5,  desc:"傷害 22，打斷妖怪蓄力"},
+  {id:"wind",   text:"狂風掃落葉", name:"風刃", amount:8,  cd:4,  desc:BAL.windHits+" 連擊，各 8"},
+  {id:"heal",   text:"聖光護我身", name:"聖光", amount:25, cd:12, desc:"回復自己 25"}
 ];
+function spellById(id){ return SPELLS.find(s=>s.id===id); }
 function compile(sp){
   sp.chars=Array.from(sp.text);
   if(PY){
@@ -368,14 +414,16 @@ function progress(sp,units,mode){
 
 /* ---------- 狀態 ---------- */
 const G={
-  mode:"std", hp:PLAYER_HP, dead:false, kills:0,
+  mode:"std", hp:PLAYER_HP, kills:0,
   stats:{ok:0,mis:0,nil:0},
-  foe:null, shake:0, flash:0, hurt:0
+  foe:null, shake:0, flash:0, hurt:0,
+  cdUntil:{},
+  run:{state:"idle",left:BAL.runSec,dmg:0,casts:0,duds:0,nils:0,dudBy:{},reason:""}   // idle 練習 / running / paused / over
 };
 const S={engine:"pending", listening:false, starting:false, vol:{ok:false,peak:0}};
 function newFoe(){
-  const max=120+30*G.kills;
-  return {no:G.kills+1,hp:max,max,interval:Math.max(4,7-0.4*G.kills),atk:12+2*G.kills,charge:0,frozenUntil:0,flash:0,shake:0,lunge:0,dead:false,fade:1,respawn:0};
+  const max=BAL.foeHp+BAL.foeHpStep*G.kills;
+  return {no:G.kills+1,hp:max,max,interval:Math.max(BAL.foeIntervalMin,BAL.foeInterval-BAL.foeIntervalStep*G.kills),atk:BAL.foeAtk+BAL.foeAtkStep*G.kills,charge:0,frozenUntil:0,flash:0,shake:0,lunge:0,dead:false,fade:1,respawn:0};
 }
 G.foe=newFoe();
 function castTol(){ return G.mode==="loose"?1:0; }
@@ -443,29 +491,47 @@ function judgeRest(){
 function said(units){ return units.map(u=>u.c).join(""); }
 function marks(units){ return PY&&units.length?PY(said(units),{type:"array"}).join(" "):""; }
 
+function cdLeft(id){ return Math.max(0,((G.cdUntil[id]||0)-performance.now())/1000); }
 function cast(sp,dist,units){
-  if(G.dead){ addLog("nil",said(units),"你倒下了，先按「再來一次」。"); return; }
+  if(G.run.state==="over"){ addLog("nil",said(units),"這局結束了，按「再來一次」。"); return; }
+  const wait=cdLeft(sp.id);
+  if(wait>0){ G.stats.nil++; G.run.nils++; tally(); addLog("nil",said(units),sp.name+"還在冷卻，剩 "+Math.ceil(wait)+" 秒。"); floatText(W/2,H-80,"冷卻中",C.mute); return; }
   const loud=S.vol.ok?(0.6+1.2*S.vol.peak):1;
-  const power=loud*(dist>0?0.6:1);
-  G.stats.ok++; tally();
+  const power=loud*(dist>0?BAL.loosePower:1);
+  G.cdUntil[sp.id]=performance.now()+sp.cd*1000;
+  G.stats.ok++; G.run.casts++; tally();
   flashFu(sp.id,"cast",900);
   let why=sp.name+"發動";
   if(dist>0) why+="，差 "+dist+" 個音所以威力打六折";
   if(S.vol.ok) why+="，音量加成 ×"+loud.toFixed(1);
   addLog("ok",said(units),why+"。");
-  FX[sp.id](power);
+  FX[sp.id](power,sp);
+}
+/* 找出最像的那一段，回報是哪幾個字沒對上 */
+function nearest(sp,units,mode){
+  const L=sp.chars.length; let best=null;
+  for(let st=0;st+L<=units.length;st++){
+    const wrong=[];
+    for(let i=0;i<L;i++) if(!same(sp,i,units[st+i],mode)) wrong.push(i);
+    if(!best||wrong.length<best.wrong.length) best={start:st,wrong};
+  }
+  return best;
 }
 function misfire(sp,dist,units){
-  G.stats.mis++; tally();
+  G.stats.mis++; G.run.duds++; G.run.dudBy[sp.id]=(G.run.dudBy[sp.id]||0)+1; tally();
   flashFu(sp.id,"bad",500);
-  addLog("mis",said(units),"像「"+sp.text+"」但差 "+dist+" 個音，走火。"+(marks(units)?"聽成 "+marks(units):""));
-  if(G.dead) return;
-  burst(W/2,H-40,RM?10:34,C.cinnabar,260,0.7,5,300);
-  floatText(W/2,H-90,"走火 −10",C.cinnabar);
-  hurtMe(10);
+  const n=nearest(sp,units,G.mode);
+  let detail="少念或多念了字";
+  if(n&&n.wrong.length===dist){
+    detail=n.wrong.map(i=>"「"+sp.chars[i]+"」聽成「"+units[n.start+i].c+"」").join("、");
+    markMiss(sp.id,n.wrong);
+  }
+  addLog("mis",said(units),"差一點就是「"+sp.text+"」："+detail+"。啞火，不扣血。");
+  burst(W/2,H-40,RM?6:16,C.mute,120,0.7,4,-80);
+  floatText(W/2,H-90,"啞火",C.paper);
 }
 function fizzle(units){
-  G.stats.nil++; tally();
+  G.stats.nil++; G.run.nils++; tally();
   addLog("nil",said(units),"不是咒語，什麼都沒發生。");
   burst(W/2,H-40,8,C.mute,80,0.6,3,-60);
   floatText(W/2,H-80,"……",C.mute);
@@ -487,7 +553,8 @@ function renderRack(){
     const what=document.createElement("div"); what.className="what";
     const name=document.createElement("div"); name.className="name"; name.textContent=sp.name;
     const desc=document.createElement("div"); desc.className="desc"; desc.textContent=sp.desc;
-    what.appendChild(name); what.appendChild(desc);
+    const cd=document.createElement("div"); cd.className="cd"; cd.id="cd-"+sp.id; cd.textContent="冷卻 "+sp.cd+" 秒";
+    what.appendChild(name); what.appendChild(desc); what.appendChild(cd);
     fu.appendChild(strip); fu.appendChild(what); rack.appendChild(fu);
   }
 }
@@ -511,12 +578,19 @@ function showHeard(units,final){
   t.classList.remove("empty"); t.classList.toggle("live",!final);
   t.textContent=said(units); $("heardPy").textContent=marks(units);
 }
+const missTimers={};
+function markMiss(id,idxs){
+  const fu=$("fu-"+id); if(!fu) return;
+  const tiles=fu.querySelectorAll(".tile");
+  tiles.forEach((t,i)=>t.classList.toggle("miss",idxs.indexOf(i)>=0));
+  clearTimeout(missTimers[id]); missTimers[id]=setTimeout(()=>tiles.forEach(t=>t.classList.remove("miss")),2200);
+}
 let logEmpty=true;
 function addLog(kind,text,why){
   const log=$("log");
   if(logEmpty){log.textContent="";logEmpty=false;}
   const li=document.createElement("li"); li.className=kind;
-  const tag=document.createElement("span"); tag.className="tag"; tag.textContent={ok:"發招",mis:"走火",nil:"沒反應"}[kind];
+  const tag=document.createElement("span"); tag.className="tag"; tag.textContent={ok:"發招",mis:"啞火",nil:"沒反應"}[kind];
   const s=document.createElement("span"); s.className="said"; s.textContent=text||"（空的）";
   const w=document.createElement("span"); w.className="why"; w.textContent=why;
   li.appendChild(tag); li.appendChild(s); li.appendChild(w);
@@ -529,8 +603,8 @@ function say(msg,warn){
   const span=document.createElement("span"); if(warn) span.className="warn"; span.textContent=msg; el.appendChild(span);
 }
 const MODE_NOTE={
-  loose:"五個音錯一個也發招，但威力打六折。錯兩個才走火。",
-  std:"每個音都要對，聲調不管。錯一兩個音就走火。",
+  loose:"錯一個音也發招，但威力打六折。錯兩個就啞火。",
+  std:"每個音都要對，聲調不管。錯一兩個音就啞火，不扣血。",
   strict:"每個音連聲調都要對。語音辨識本來就常聽錯聲調，這檔會很難。"
 };
 function setMode(m){
@@ -554,6 +628,7 @@ function addFx(dur,draw,end){ fx.push({t:0,dur,draw,end}); }
 function hitFoe(dmg){
   const f=G.foe; if(f.dead) return;
   dmg=Math.max(1,Math.round(dmg));
+  G.run.dmg+=Math.min(dmg,f.hp);
   f.hp=Math.max(0,f.hp-dmg); f.flash=1; f.shake=1;
   floatText(CX+(Math.random()-0.5)*80,CY-120,"−"+dmg,C.bone);
   if(f.hp<=0){
@@ -563,21 +638,50 @@ function hitFoe(dmg){
   }
 }
 function hurtMe(dmg){
-  if(G.dead) return;
+  if(G.run.state==="over") return;
   G.hp=Math.max(0,G.hp-dmg); G.hurt=1; if(!RM) G.shake=1;
-  if(G.hp<=0){ G.dead=true; $("down").classList.add("show"); }
+  if(G.hp<=0) endRun("dead");
+}
+function resetRun(){
+  G.hp=PLAYER_HP; G.kills=0; G.foe=newFoe(); G.cdUntil={};
+  G.run={state:"idle",left:BAL.runSec,dmg:0,casts:0,duds:0,nils:0,dudBy:{},reason:""};
+  $("result").classList.remove("show"); $("shareNote").textContent="";
+}
+function beginOrResume(){
+  if(G.run.state==="paused"){ G.run.state="running"; say("繼續，還剩 "+Math.ceil(G.run.left)+" 秒。"); return; }
+  if(G.run.state==="running") return;
+  resetRun(); G.run.state="running";
+  say("聽著呢。"+BAL.runSec+" 秒開始，念吧。");
+}
+function endRun(reason){
+  if(G.run.state==="over") return;
+  G.run.state="over"; G.run.reason=reason;
+  stopMic();
+  $("endTitle").textContent=reason==="dead"?"你倒下了":"時間到";
+  $("endKills").textContent=G.kills;
+  let worst=null;
+  for(const id in G.run.dudBy) if(!worst||G.run.dudBy[id]>G.run.dudBy[worst]) worst=id;
+  const rows=[["總傷害",G.run.dmg],["發招",G.run.casts+" 次"],["啞火",G.run.duds+" 次"],["沒反應",G.run.nils+" 次"],["最常啞火",worst&&spellById(worst)?spellById(worst).name:"無"]];
+  const dl=$("endStats"); dl.textContent="";
+  for(const r of rows){
+    const d=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent=r[0]; dd.textContent=r[1]; d.appendChild(dt); d.appendChild(dd); dl.appendChild(d);
+  }
+  $("result").classList.add("show");
+  say(reason==="dead"?"你倒下了。看一下戰績，或按「再來一次」。":"時間到。看一下戰績，或按「再來一次」。");
+  try{$("result").scrollIntoView({block:"nearest",behavior:RM?"auto":"smooth"});}catch(e){}
 }
 const FX={
-  fire(p){
+  fire(p,sp){
     addFx(0.38,(k)=>{
       const x=CX+(1-k)*-120, y=H+20+(CY-H-20)*k;
       const g=ctx.createRadialGradient(x,y,2,x,y,34);
       g.addColorStop(0,"#fff3c2");g.addColorStop(0.4,C.fire);g.addColorStop(1,"rgba(240,138,60,0)");
       ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,34,0,7);ctx.fill();
       if(!RM) parts.push({x,y,vx:(Math.random()-0.5)*60,vy:60+Math.random()*60,life:0.4,max:0.4,color:C.fire,size:4,grav:0});
-    },()=>{ burst(CX,CY,RM?12:46,C.fire,340,0.8,6,160); burst(CX,CY,RM?4:14,"#fff3c2",200,0.5,4,0); if(!RM)G.shake=0.6; hitFoe(30*p); });
+    },()=>{ burst(CX,CY,RM?12:46,C.fire,340,0.8,6,160); burst(CX,CY,RM?4:14,"#fff3c2",200,0.5,4,0); if(!RM)G.shake=0.6; hitFoe(sp.amount*p); });
   },
-  ice(p){
+  ice(p,sp){
     const shards=[];for(let i=0;i<9;i++)shards.push(Math.random()*Math.PI*2);
     addFx(0.34,(k)=>{
       ctx.strokeStyle=C.frost;ctx.lineWidth=3;
@@ -586,27 +690,27 @@ const FX={
         const x=CX+Math.cos(a)*r,y=CY+Math.sin(a)*r*0.7;
         ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*26,y+Math.sin(a)*26*0.7);ctx.stroke();
       }
-    },()=>{ burst(CX,CY,RM?10:30,C.frost,220,0.9,4,60); G.foe.frozenUntil=performance.now()+6000; hitFoe(12*p); });
+    },()=>{ burst(CX,CY,RM?10:30,C.frost,220,0.9,4,60); G.foe.frozenUntil=performance.now()+BAL.freezeSec*1000; hitFoe(sp.amount*p); });
   },
-  thunder(p){
+  thunder(p,sp){
     const bolts=[];
     for(let b=0;b<3;b++){
       const pts=[];let x=CX+(b-1)*46+(Math.random()-0.5)*40;
       for(let y=0;y<=CY-20;y+=28){pts.push([x,y]);x+=(Math.random()-0.5)*56;}
       pts.push([CX+(b-1)*20,CY-10]);bolts.push(pts);
     }
-    G.flash=RM?0.25:0.8; G.foe.charge=0; hitFoe(22*p);
+    G.flash=RM?0.25:0.8; G.foe.charge=0; hitFoe(sp.amount*p);
     burst(CX,CY-10,RM?8:26,C.paper,300,0.5,4,0);
     addFx(0.4,(k)=>{
       ctx.strokeStyle="rgba(255,244,190,"+(1-k)+")";ctx.lineWidth=5*(1-k)+1;ctx.lineJoin="round";
       for(const pts of bolts){ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();}
     });
   },
-  wind(p){
-    for(let i=0;i<3;i++){
+  wind(p,sp){
+    for(let i=0;i<BAL.windHits;i++){
       setTimeout(()=>{
         const tilt=(i-1)*0.5+(Math.random()-0.5)*0.3;
-        hitFoe(8*p);
+        hitFoe(sp.amount*p);
         addFx(0.28,(k)=>{
           ctx.save();ctx.translate(CX,CY);ctx.rotate(tilt);
           ctx.strokeStyle="rgba(239,232,214,"+(1-k)+")";ctx.lineWidth=6*(1-k)+1;ctx.lineCap="round";
@@ -616,20 +720,20 @@ const FX={
       },i*170);
     }
   },
-  heal(p){
-    const amount=Math.round(25*p);
+  heal(p,sp){
+    const amount=Math.round(sp.amount*p);
     G.hp=Math.min(PLAYER_HP,G.hp+amount);
     floatText(W/2,H-90,"+"+amount,C.jade);
     for(let i=0;i<(RM?10:36);i++) parts.push({x:W*0.2+Math.random()*W*0.6,y:H-10,vx:(Math.random()-0.5)*20,vy:-(80+Math.random()*140),life:1.1,max:1.1,color:C.jade,size:3+Math.random()*3,grav:0});
   },
-  custom(p){
+  custom(p,sp){
     addFx(0.36,(k)=>{
       const x=CX+(1-k)*140, y=H+20+(CY-H-20)*k;
       ctx.save();ctx.translate(x,y);ctx.rotate(k*5);
       ctx.fillStyle=C.paper;ctx.fillRect(-11,-26,22,52);
       ctx.fillStyle=C.cinnabar;ctx.fillRect(-2,-18,4,36);
       ctx.restore();
-    },()=>{ burst(CX,CY,RM?10:36,C.paper,300,0.7,5,120); hitFoe(18*p); });
+    },()=>{ burst(CX,CY,RM?10:36,C.paper,300,0.7,5,120); hitFoe(sp.amount*p); });
   }
 };
 function foeAttack(){
@@ -709,7 +813,9 @@ function drawScene(now,dt){
 }
 function update(now,dt){
   const f=G.foe;
-  if(S.listening&&!G.dead&&!f.dead&&now>=f.frozenUntil){
+  const live=S.listening&&G.run.state==="running";
+  if(live){ G.run.left-=dt; if(G.run.left<=0){G.run.left=0;endRun("time");} }
+  if(live&&G.run.state==="running"&&!f.dead&&now>=f.frozenUntil){
     f.charge+=dt/f.interval;
     if(f.charge>=1){f.charge=0;foeAttack();}
   }
@@ -732,6 +838,14 @@ function hud(){
   $("foeCharge").style.width=(100*f.charge)+"%";
   $("meHp").style.width=(100*G.hp/PLAYER_HP)+"%";
   $("meNum").textContent=G.hp+" / "+PLAYER_HP;
+  $("clock").textContent=Math.ceil(G.run.left);
+  for(const sp of SPELLS){
+    const left=cdLeft(sp.id), fu=$("fu-"+sp.id), cd=$("cd-"+sp.id);
+    if(!fu||!cd) continue;
+    const txt=left>0?"冷卻中 "+Math.ceil(left):"冷卻 "+sp.cd+" 秒";
+    if(cd.textContent!==txt) cd.textContent=txt;
+    fu.classList.toggle("cool",left>0);
+  }
   if(S.vol.ok){
     $("volBar").style.width=(100*S.vol.peak)+"%";
     $("volNum").textContent="威力 ×"+(0.6+1.2*S.vol.peak).toFixed(1);
@@ -750,7 +864,10 @@ const LANGS=["zh-TW","zh",undefined]; let langIdx=0;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const IS_PHONE=/Android|iPhone|iPad/i.test(navigator.userAgent);
 function setMic(state){
+  const was=S.listening;
   S.listening=state==="listening"; S.starting=state==="starting";
+  if(S.listening&&!was) beginOrResume();
+  if(state==="idle"&&G.run.state==="running") G.run.state="paused";
   $("mic").dataset.state=state;
   $("micText").textContent=state==="listening"?"停止聆聽":state==="starting"?"開麥中…":"開始詠唱";
 }
@@ -778,15 +895,15 @@ function initDictation(d){
   d.onFinal(e=>onHeard(e.text,true));
   d.onState(e=>{
     setMic(e.state==="listening"?"listening":e.state==="starting"?"starting":e.state==="finishing"?"starting":"idle");
-    if(e.state==="listening"){ say("聽著呢。妖怪開始蓄力了，念吧。"); diag(); watchSilence(); }
-    if(e.state==="idle"){ if(e.reason&&e.reason!=="stopped"&&e.reason!=="viewer_stopped") dictFail(e.reason); else say("已停止。妖怪也停手了。"); }
+    if(e.state==="listening"){ diag(); watchSilence(); }
+    if(e.state==="idle"){ if(e.reason&&e.reason!=="stopped"&&e.reason!=="viewer_stopped") dictFail(e.reason); else if(G.run.state!=="over") say("已暫停，時間也停了。"); }
   });
   say("麥克風就緒。按「開始詠唱」，第一次會問你要不要允許聽寫。");
 }
 function startWebkit(){
   if(!rec){
     rec=new SR(); rec.lang="zh-TW"; rec.continuous=!IS_PHONE; rec.interimResults=true;
-    rec.onstart=()=>{setMic("listening");say("聽著呢。妖怪開始蓄力了，念吧。");D.lang="zh-TW";diag();watchSilence();};
+    rec.onstart=()=>{setMic("listening");D.lang="zh-TW";diag();watchSilence();};
     rec.onresult=ev=>{
       let interim="";
       for(let i=ev.resultIndex;i<ev.results.length;i++){
@@ -824,18 +941,23 @@ function readVolume(dt){
   const level=Math.max(0,Math.min(1,(db+48)/40));
   S.vol.peak=Math.max(level,S.vol.peak-dt*0.3);
 }
-$("mic").addEventListener("click",()=>{
-  if(S.listening||S.starting){
-    if(S.engine==="dictation"&&dict) dict.stop().catch(()=>{});
-    else if(rec){wantWebkit=false;try{rec.stop();}catch(e){} setMic("idle"); say("已停止。妖怪也停手了。");}
-    return;
-  }
+function stopMic(){
+  if(S.engine==="dictation"&&dict){ dict.stop().catch(()=>{}); return; }
+  if(rec){ wantWebkit=false; try{rec.stop();}catch(e){} }
+  setMic("idle");
+}
+function startMic(){
   if(S.engine==="dictation"&&dict){
     const lang=LANGS[langIdx]; D.lang=lang||"跟隨你的語言";
     dict.start(lang?{language:lang}:undefined).catch(err=>dictFail(err&&err.code));
   }else if(S.engine==="webkit") startWebkit();
   else if(S.engine==="pending") say("麥克風還在準備，兩秒後再按一次。",true);
-  else say("這個環境沒有語音辨識。請用電腦上的 Chrome 開這一頁，或先用下面的打字測試。",true);
+  else say("這個環境沒有語音辨識。請用 Chrome 開這一頁，或先用下面的打字測試。",true);
+}
+$("mic").addEventListener("click",()=>{
+  if(S.listening||S.starting){ stopMic(); if(G.run.state!=="over") say("已暫停，時間也停了。"); return; }
+  if(G.run.state==="over") resetRun();
+  startMic();
 });
 function pickEngine(){
   let tries=0;
@@ -857,7 +979,17 @@ function pickEngine(){
 /* ---------- 其他操作 ---------- */
 document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener("change",()=>{ if(r.checked) setMode(r.value); }));
 $("resetTally").addEventListener("click",()=>{G.stats={ok:0,mis:0,nil:0};tally();});
-$("again").addEventListener("click",()=>{G.hp=PLAYER_HP;G.dead=false;G.kills=0;G.foe=newFoe();$("down").classList.remove("show");});
+$("again").addEventListener("click",()=>{ resetRun(); startMic(); });
+$("share").addEventListener("click",()=>{
+  const here=window.self===window.top?" 換你喊："+location.href:"";
+  const text="我在「開口施法」"+BAL.runSec+" 秒喊爆 "+G.kills+" 隻燈籠妖，啞火 "+G.run.duds+" 次。"+here;
+  const note=$("shareNote");
+  const copy=()=>{
+    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>{note.textContent="戰績已複製，貼給朋友吧。";}).catch(()=>{note.textContent=text;});
+    else note.textContent=text;
+  };
+  if(navigator.share) navigator.share({text}).catch(copy); else copy();
+});
 function sendTyped(){
   const el=$("typedIn"); const v=el.value.trim(); if(!v) return;
   onHeard(v,true,true); el.value="";
@@ -870,7 +1002,7 @@ function setCustom(text,quiet){
   const t=chars.join("");
   if(SPELLS.some(s=>s.id!=="custom"&&s.text===t)){ if(!quiet) say("這句已經是內建的符了。",true); return; }
   const i=SPELLS.findIndex(s=>s.id==="custom");
-  const sp=compile({id:"custom",text:t,name:"自訂",desc:"傷害 18"});
+  const sp=compile({id:"custom",text:t,name:"自訂",amount:BAL.customDmg,cd:BAL.customCd,desc:"傷害 "+BAL.customDmg});
   if(i>=0) SPELLS[i]=sp; else SPELLS.push(sp);
   renderRack();
   try{localStorage.setItem("spell-custom",t);}catch(e){}
@@ -880,12 +1012,9 @@ $("customBtn").addEventListener("click",()=>{setCustom($("customIn").value);$("c
 $("customIn").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.isComposing){setCustom($("customIn").value);$("customIn").value="";} });
 
 /* ---------- 開場 ---------- */
-function start(data){
+function start(){
   let mode="std",custom="";
   try{mode=localStorage.getItem("spell-mode")||"std";custom=localStorage.getItem("spell-custom")||"";}catch(e){}
-  if(data&&data.stats) G.stats=data.stats;
-  if(data&&typeof data.kills==="number"){G.kills=data.kills;G.foe=newFoe();}
-  if(data&&typeof data.hp==="number"&&data.hp>0) G.hp=data.hp;
   renderRack();
   if(custom) setCustom(custom,true);
   setMode(MODE_NOTE[mode]?mode:"std");
@@ -893,9 +1022,7 @@ function start(data){
   pickEngine();
   requestAnimationFrame(frame);
 }
-const hot=window.claude&&window.claude.hot;
-if(hot&&hot.snapshot) hot.snapshot(()=>({stats:G.stats,kills:G.kills,hp:G.hp}));
-if(hot&&hot.ready) hot.ready(start); else start((hot&&hot.data)||{});
+start();
 })();
 </script>
 </body>
